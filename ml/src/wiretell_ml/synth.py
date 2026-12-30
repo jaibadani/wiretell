@@ -63,12 +63,14 @@ def render(flows: list[SynthFlow]) -> list[tuple[int, bytes]]:
     return sorted(out, key=lambda x: x[0])
 
 
-def write_pcap(path: Path, frames: list[tuple[int, bytes]]) -> None:
+def write_pcap(path: Path, frames: list[tuple[int, bytes]], keep: int = 65535) -> None:
+    """Write frames, storing at most ``keep`` bytes of each, as ``tcpdump -s`` does."""
     with path.open("wb") as f:
-        f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
+        f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, keep, 1))
         for us, frame in frames:
-            f.write(struct.pack("<IIII", us // 1_000_000, us % 1_000_000, len(frame), len(frame)))
-            f.write(frame)
+            stored = frame[:keep]
+            f.write(struct.pack("<IIII", us // 1_000_000, us % 1_000_000, len(stored), len(frame)))
+            f.write(stored)
 
 
 def write_pcapng(path: Path, frames: list[tuple[int, bytes]], nanos: bool = True) -> None:
