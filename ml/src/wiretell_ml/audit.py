@@ -28,13 +28,13 @@ FAR_WEEKS = range(44, 53)
 N_TRAIN, N_TEST = 90_000, 30_000
 
 
-def fit_lgbm(x: np.ndarray, y: np.ndarray, rounds: int = 100, **extra) -> lgb.Booster:
+def fit_lgbm(x: np.ndarray, y: np.ndarray, rounds: int = 100, weight=None, **extra) -> lgb.Booster:
     params = {
         "objective": "multiclass", "num_class": K, "learning_rate": 0.15, "num_leaves": 63,
         "min_data_in_leaf": 40, "feature_fraction": 0.5, "bagging_fraction": 0.8,
         "bagging_freq": 1, "max_bin": 127, "verbose": -1, "seed": 0, "num_threads": 4,
     } | extra  # fmt: skip
-    return lgb.train(params, lgb.Dataset(x, y), rounds)
+    return lgb.train(params, lgb.Dataset(x, y, weight), rounds)
 
 
 def lgbm(x, y, xt) -> np.ndarray:

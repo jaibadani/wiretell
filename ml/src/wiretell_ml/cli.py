@@ -19,6 +19,15 @@ def main() -> None:
     c = sub.add_parser("audit", help="measure how much careless test sets inflate the score")
     c.add_argument("--out", type=Path, default=Path("../results"))
 
+    c = sub.add_parser("train", help="compare models on the same split")
+    c.add_argument("--epochs", type=float, default=6)
+
+    sub.add_parser("final", help="build and score the model that ships")
+    c = sub.add_parser("sample", help="write the demo capture")
+    c.add_argument("--out", type=Path, default=Path("../web/public"))
+    sub.add_parser("drift", help="replay the year under different retraining policies")
+    sub.add_parser("evasion", help="measure what hiding from the classifier costs")
+    sub.add_parser("attacks", help="test attack detection on CIC-IDS2017")
     sub.add_parser("charts", help="draw the charts in docs/img from results")
 
     a = p.parse_args()
@@ -34,6 +43,22 @@ def main() -> None:
         run(a.out)
         alone = single_features()
         (a.out / "single-features.json").write_text(json.dumps(alone, indent=1))
+    elif a.cmd == "train":
+        from .train import run as train
+
+        train(Path("../results"), a.epochs)
+    elif a.cmd == "final":
+        from .final import run as final
+
+        final(Path("../results"), Path("../models"))
+    elif a.cmd == "sample":
+        from .final import sample_capture
+
+        sample_capture(a.out)
+    elif a.cmd in ("drift", "evasion", "attacks"):
+        from importlib import import_module
+
+        import_module(f".{a.cmd}", __package__).run(Path("../results"))
     elif a.cmd == "charts":
         from .charts import draw
 
