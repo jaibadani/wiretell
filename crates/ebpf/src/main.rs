@@ -14,7 +14,7 @@ use aya_ebpf::maps::{Array, LruHashMap, PerCpuArray, ProgramArray, RingBuf};
 use aya_ebpf::programs::TcContext;
 use wiretell_core::flow::{FlowState, MAX_PACKETS, N_FEATURES, features};
 use wiretell_core::model::{MAX_CLASSES, Node, Nodes, Tally, Verdict, Votes, predict};
-use wiretell_core::packet::{ACK, FIN, Packet, RST, SYN, ip_offset, locate, transport};
+use wiretell_core::packet::{ACK, FIN, Packet, RST, SYN, TCP, ip_offset, locate, transport};
 use wiretell_core::wire::{Event, Key, MAX_EXITS, Settings, Slot};
 
 /// Ethernet with two VLAN tags.
@@ -98,6 +98,9 @@ pub fn wiretell(ctx: TcContext) -> i32 {
 fn track(ctx: &TcContext) -> Option<bool> {
     let s = SCRATCH.get_ptr_mut(0)?;
     let packet = read_packet(ctx, s)?;
+    if !packet.is_https() {
+        return None;
+    }
     let settings = SETTINGS.get(0)?;
     let now = unsafe { bpf_ktime_get_ns() };
 
@@ -114,8 +117,12 @@ fn track(ctx: &TcContext) -> Option<bool> {
         // SAFETY: the pointer came from the map lookup just above.
         Some(p) if unsafe { fresh(&*p, now, opening, settings) } => p,
         _ => {
-            // A SYN-ACK is only ever sent by the server.
-            let from_server = packet.flags & (SYN | ACK) == SYN | ACK;
+            // The model learned from openings, so a connection that was already open is left alone.
+            // SAFETY: see `classify`.
+            if !unsafe { opens(&packet, &(*s).ports) } {
+                return None;
+            }
+            let from_server = packet.from_server();
             // Built in place, because a whole slot does not fit on the stack next to the rest.
             // SAFETY: a slot is plain integers, so all zeros is a valid value.
             unsafe {
@@ -149,9 +156,22 @@ fn track(ctx: &TcContext) -> Option<bool> {
     Some(blocks(slot, settings))
 }
 
+/// Whether this packet can be the first of a connection.
+#[inline(always)]
+fn opens(packet: &Packet, header: &[u8; PORTS]) -> bool {
+    if packet.proto == TCP {
+        packet.flags & SYN != 0
+    } else {
+        // The first bit after the 8-byte UDP header marks the packets that open a QUIC connection.
+        header[8] & 0x80 != 0
+    }
+}
+
 #[inline(always)]
 fn fresh(slot: &Slot, now: u64, opening: bool, settings: &Settings) -> bool {
-    now.saturating_sub(slot.seen_ns) <= settings.idle_ns && !(opening && slot.state.len > 0)
+    // An answered connection keeps its answer through a silence, or a blocked one would get free.
+    let alive = slot.decided == 1 || now.saturating_sub(slot.seen_ns) <= settings.idle_ns;
+    alive && !(opening && slot.state.len > 0)
 }
 
 #[inline(always)]
@@ -205,7 +225,7 @@ fn decide() -> Option<bool> {
     slot.decided = 1;
     slot.class = v.class;
     slot.confidence = v.confidence;
-    slot.known = (v.confidence as u32 >= settings.known) as u8;
+    slot.known = (v.confidence as u32 >= settings.known && v.class as u32 + 1 != settings.other) as u8;
     if let Some(mut e) = EVENTS.reserve::<Event>(0) {
         let out = e.as_mut_ptr();
         // SAFETY: `out` is a reserved, correctly sized record, and every field is written.

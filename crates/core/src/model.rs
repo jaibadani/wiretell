@@ -5,8 +5,8 @@
 
 use crate::flow::N_FEATURES;
 
-/// Largest number of apps a model can hold. Sized for the kernel's 512-byte stack.
-pub const MAX_CLASSES: usize = 32;
+/// Largest number of apps a model can hold.
+pub const MAX_CLASSES: usize = 64;
 pub const MAX_TREES: usize = 24;
 /// No tree is deeper than this, which gives the eBPF verifier a fixed bound.
 pub const MAX_DEPTH: usize = 28;
@@ -37,7 +37,7 @@ pub trait Nodes {
 
 /// Working memory for one prediction. The kernel keeps it in a map, not on the stack.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Tally {
     pub votes: [u16; MAX_CLASSES],
     top: u32,
@@ -45,10 +45,16 @@ pub struct Tally {
     sum: u32,
 }
 
+impl Default for Tally {
+    fn default() -> Self {
+        Self { votes: [0; MAX_CLASSES], top: 0, best: 0, sum: 0 }
+    }
+}
+
 impl Tally {
     /// Find the winner and its share of the votes. Ties go to the lower class.
     ///
-    /// The running values go through volatile memory on purpose. Held in registers, each of the 32
+    /// The running values go through volatile memory on purpose. Held in registers, each of the 64
     /// comparisons would double the paths the eBPF verifier has to follow, and it gives up after a
     /// million instructions. It does not track values stored in a map, so the paths merge again.
     #[inline(always)]
@@ -140,6 +146,8 @@ mod owned {
         pub exits: Vec<(u32, u16)>,
         /// Below this confidence the final answer is "unknown".
         pub known: u16,
+        /// The class that stands for every app not on the list, if the model has one.
+        pub other: Option<u8>,
         /// Entry `i` is the measured chance, in thousandths, that a vote share of `i`% is right.
         pub calibration: Vec<u16>,
     }
@@ -210,6 +218,7 @@ mod owned {
                 return Err("wrong number of app names");
             }
             Ok(Self {
+                other: classes.iter().position(|c| c == "other").map(|c| c as u8),
                 trees: trees as usize,
                 nodes,
                 votes,
@@ -248,8 +257,7 @@ mod owned {
                 features(s, packets as usize, &mut x);
                 let verdict = self.predict(&x)?;
                 if verdict.confidence >= needed {
-                    let known = verdict.confidence >= self.known;
-                    return Some(Decision { verdict, known, packets });
+                    return Some(self.settle(verdict, packets));
                 }
             }
             if s.len == 0 || !(ended || s.is_full()) {
@@ -257,7 +265,12 @@ mod owned {
             }
             features(s, s.len as usize, &mut x);
             let verdict = self.predict(&x)?;
-            Some(Decision { verdict, known: verdict.confidence >= self.known, packets: s.len })
+            Some(self.settle(verdict, s.len))
+        }
+
+        fn settle(&self, verdict: Verdict, packets: u32) -> Decision {
+            let known = verdict.confidence >= self.known && Some(verdict.class) != self.other;
+            Decision { verdict, known, packets }
         }
     }
 }

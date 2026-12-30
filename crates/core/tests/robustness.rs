@@ -48,8 +48,8 @@ fn pcap(frames: &[Vec<u8>]) -> Vec<u8> {
 
 #[test]
 fn rejects_other_files() {
-    assert_eq!(read(b"%PDF-1.7", |_, _| {}), Err(CaptureError::NotACapture));
-    assert_eq!(read(b"", |_, _| {}), Err(CaptureError::NotACapture));
+    assert_eq!(read(b"%PDF-1.7", |_, _, _| {}), Err(CaptureError::NotACapture));
+    assert_eq!(read(b"", |_, _, _| {}), Err(CaptureError::NotACapture));
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn random_and_corrupted_bytes_never_panic() {
         let n = (rng.next() % 200) as usize;
         let noise = rng.bytes(n);
         let _ = parse_ethernet(&noise);
-        let _ = read(&[&ng[..], &noise].concat(), |_, _| {});
+        let _ = read(&[&ng[..], &noise].concat(), |_, _, _| {});
         let mut bad = good.clone();
         for _ in 0..4 {
             let at = (rng.next() as usize) % bad.len();

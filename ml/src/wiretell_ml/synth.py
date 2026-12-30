@@ -28,7 +28,8 @@ def _frame(f: SynthFlow, up: bool, payload: int, flags: int) -> bytes:
         l4 = struct.pack("!HHIIBBHHH", sport, dport, 1, 1, 5 << 4, flags, 65535, 0, 0)
     else:
         l4 = struct.pack("!HHHH", sport, dport, 8 + payload, 0)
-    l4 += bytes(payload)
+    # QUIC sets the first bit of the packets that open a connection.
+    l4 += (b"\xc0" + bytes(payload))[:payload] if f.proto == 17 else bytes(payload)
     if len(src) == 4:
         ip = struct.pack(
             "!BBHHHBBH4s4s", 0x45, 0, 20 + len(l4), 0, 0x4000, 64, f.proto, 0, src, dst

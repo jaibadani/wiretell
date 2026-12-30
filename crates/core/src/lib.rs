@@ -12,4 +12,6 @@ pub mod wire;
 #[cfg(feature = "std")]
 pub mod capture;
 #[cfg(feature = "std")]
+pub mod hello;
+#[cfg(feature = "std")]
 pub mod table;

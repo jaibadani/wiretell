@@ -2,8 +2,10 @@
 
 use std::collections::HashMap;
 
+use crate::capture::Body;
 use crate::flow::FlowState;
-use crate::packet::{ACK, Endpoint, FIN, Packet, RST, SYN};
+use crate::hello::Hello;
+use crate::packet::{ACK, Endpoint, FIN, HTTPS, Packet, RST, SYN, TCP};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -32,8 +34,20 @@ pub struct Flow {
     pub payload_up: u64,
     pub payload_down: u64,
     pub state: FlowState,
+    /// False when the connection was already open before its first packet here. The model learned
+    /// from openings, so it cannot judge such a connection.
+    pub opening_seen: bool,
+    /// Looks for the site name in what the client sends.
+    pub hello: Hello,
     /// Bit 0: client sent FIN. Bit 1: server sent FIN.
     fins: u8,
+}
+
+impl Flow {
+    /// Whether this is the kind of traffic the model has learned.
+    pub fn is_https(&self) -> bool {
+        self.server.port == HTTPS
+    }
 }
 
 type Key = (Endpoint, Endpoint, u8);
@@ -59,7 +73,7 @@ impl FlowTable {
     }
 
     /// Add a packet. Flows that ended are handed to `done`. Returns the flow the packet joined.
-    pub fn push(&mut self, ts: u64, p: &Packet, mut done: impl FnMut(Flow)) -> &Flow {
+    pub fn push(&mut self, ts: u64, p: &Packet, body: Body, mut done: impl FnMut(Flow)) -> &Flow {
         if ts.saturating_sub(self.last_sweep) > self.limits.idle_ns / 4 {
             self.last_sweep = ts;
             self.sweep(ts, &mut done);
@@ -74,9 +88,13 @@ impl FlowTable {
             }
         }
         let flow = self.live.entry(key).or_insert_with(|| {
-            // If the capture missed the SYN, a SYN-ACK still shows which side is the server.
-            let from_server = p.flags & (SYN | ACK) == SYN | ACK;
-            let (client, server) = if from_server { (p.dst, p.src) } else { (p.src, p.dst) };
+            let (client, server) = if p.from_server() { (p.dst, p.src) } else { (p.src, p.dst) };
+            let opening_seen = if p.proto == TCP {
+                p.flags & SYN != 0
+            } else {
+                // QUIC marks the packets that open a connection in the first bit.
+                body.bytes.first().is_none_or(|b| b & 0x80 != 0)
+            };
             Flow {
                 client,
                 server,
@@ -88,6 +106,8 @@ impl FlowTable {
                 payload_up: 0,
                 payload_down: 0,
                 state: FlowState::new(),
+                opening_seen,
+                hello: Hello::default(),
                 fins: 0,
             }
         });
@@ -96,6 +116,11 @@ impl FlowTable {
         if up {
             flow.packets_up += 1;
             flow.payload_up += u64::from(p.payload);
+            match p.proto {
+                TCP => flow.hello.tcp(body.seq, body.bytes),
+                _ if p.dst.port == HTTPS => flow.hello.quic(body.bytes),
+                _ => {}
+            }
         } else {
             flow.packets_down += 1;
             flow.payload_down += u64::from(p.payload);
@@ -139,8 +164,8 @@ pub fn flows_from_capture(
 ) -> Result<(Vec<Flow>, crate::capture::Summary), crate::capture::CaptureError> {
     let mut table = FlowTable::new(limits);
     let mut out = Vec::new();
-    let summary = crate::capture::read(file, |ts, p| {
-        table.push(ts, &p, |f| out.push(f));
+    let summary = crate::capture::read(file, |ts, p, body| {
+        table.push(ts, &p, body, |f| out.push(f));
     })?;
     out.extend(table.finish());
     out.sort_by_key(|f| (f.first_ns, f.client));

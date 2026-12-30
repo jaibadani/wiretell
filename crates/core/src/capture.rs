@@ -1,6 +1,6 @@
 //! Readers for pcap and pcapng files. Both are parsed from memory so the browser can use them.
 
-use crate::packet::{Packet, parse_ethernet, parse_ip};
+use crate::packet::{Packet, TCP, ip_offset, locate, transport};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CaptureError {
@@ -45,21 +45,45 @@ impl Endian {
     }
 }
 
-fn decode(link: u16, frame: &[u8]) -> Option<Packet> {
-    match link {
-        1 => parse_ethernet(frame),
-        // BSD loopback puts a 4-byte address family first.
-        0 | 108 => parse_ip(frame.get(4..)?),
-        12 | 14 | 101 | 228 | 229 => parse_ip(frame),
-        // Linux "any" device, versions 1 and 2.
-        113 => parse_ip(frame.get(16..)?),
-        276 => parse_ip(frame.get(20..)?),
-        _ => None,
-    }
+/// What a packet carried, as far as the capture kept it.
+#[derive(Clone, Copy, Debug)]
+pub struct Body<'a> {
+    /// TCP sequence number of the first byte, zero for UDP.
+    pub seq: u32,
+    pub bytes: &'a [u8],
 }
 
-/// Call `on_packet(timestamp_ns, packet)` for every usable packet in `file`.
-pub fn read(file: &[u8], on_packet: impl FnMut(u64, Packet)) -> Result<Summary, CaptureError> {
+fn decode(link: u16, frame: &[u8]) -> Option<(Packet, Body<'_>)> {
+    let at = match link {
+        1 => ip_offset(frame)?,
+        // BSD loopback puts a 4-byte address family first.
+        0 | 108 => 4,
+        12 | 14 | 101 | 228 | 229 => 0,
+        // Linux "any" device, versions 1 and 2.
+        113 => 16,
+        276 => 20,
+        _ => return None,
+    };
+    let ip = frame.get(at..)?;
+    let found = locate(ip)?;
+    let b = ip.get(found.offset..)?;
+    let packet = transport(b, &found)?;
+    let (header, seq) = if packet.proto == TCP {
+        (usize::from(b[12] >> 4) * 4, u32::from_be_bytes(b[4..8].try_into().ok()?))
+    } else {
+        (8, 0)
+    };
+    // Short Ethernet frames are padded, so trust the length in the headers.
+    let kept = b.get(header..).unwrap_or(&[]);
+    let bytes = &kept[..kept.len().min(usize::from(packet.payload))];
+    Some((packet, Body { seq, bytes }))
+}
+
+/// Call `on_packet(timestamp_ns, packet, body)` for every usable packet in `file`.
+pub fn read(
+    file: &[u8],
+    on_packet: impl FnMut(u64, Packet, Body),
+) -> Result<Summary, CaptureError> {
     match file.get(..4) {
         Some([0x0a, 0x0d, 0x0d, 0x0a]) => read_pcapng(file, on_packet),
         Some(m) => {
@@ -80,7 +104,7 @@ fn read_pcap(
     file: &[u8],
     e: Endian,
     nanos: bool,
-    mut on_packet: impl FnMut(u64, Packet),
+    mut on_packet: impl FnMut(u64, Packet, Body),
 ) -> Result<Summary, CaptureError> {
     let link = e.u32(file, 20).ok_or(CaptureError::NotACapture)? as u16;
     let mut sum = Summary::default();
@@ -102,10 +126,16 @@ fn read_pcap(
     Ok(sum)
 }
 
-fn count(sum: &mut Summary, link: u16, ts: u64, frame: &[u8], f: &mut impl FnMut(u64, Packet)) {
+fn count(
+    sum: &mut Summary,
+    link: u16,
+    ts: u64,
+    frame: &[u8],
+    f: &mut impl FnMut(u64, Packet, Body),
+) {
     sum.packets += 1;
     match decode(link, frame) {
-        Some(p) => f(ts, p),
+        Some((p, body)) => f(ts, p, body),
         None => sum.skipped += 1,
     }
 }
@@ -118,7 +148,7 @@ struct Interface {
 
 fn read_pcapng(
     file: &[u8],
-    mut on_packet: impl FnMut(u64, Packet),
+    mut on_packet: impl FnMut(u64, Packet, Body),
 ) -> Result<Summary, CaptureError> {
     let mut e = Endian { big: false };
     let mut interfaces: Vec<Interface> = Vec::new();

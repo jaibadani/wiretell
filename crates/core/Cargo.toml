@@ -9,7 +9,13 @@ repository.workspace = true
 [features]
 default = ["std"]
 # Capture-file parsing and the flow table need an allocator. The kernel build turns this off.
-std = []
+std = ["dep:aes-gcm", "dep:hkdf", "dep:sha2"]
+
+[dependencies]
+# Only used to read site names from QUIC, which wraps them in encryption with a public key.
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"], optional = true }
+hkdf = { version = "0.13", optional = true }
+sha2 = { version = "0.11", default-features = false, optional = true }
 
 [lints]
 workspace = true

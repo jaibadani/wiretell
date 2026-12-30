@@ -39,6 +39,8 @@ pub struct Settings {
     pub exit_packets: [u32; MAX_EXITS],
     pub exit_confidence: [u32; MAX_EXITS],
     pub known: u32,
+    /// The class for apps not on the list, plus one. Zero when the model has none.
+    pub other: u32,
     /// Class to drop, plus one. Zero means never drop anything.
     pub block: u32,
     /// Refuse to block until this confidence is reached.

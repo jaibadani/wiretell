@@ -5,6 +5,7 @@ use std::net::Ipv6Addr;
 
 use serde::Serialize;
 use wiretell_core::flow::{N_FEATURES, features};
+use wiretell_core::hello::app_of;
 use wiretell_core::model::{Forest, MAX_CLASSES, Tally, predict};
 use wiretell_core::packet::Endpoint;
 use wiretell_core::table::{Flow, Limits, flows_from_capture};
@@ -17,6 +18,8 @@ struct Report<'a> {
     apps: &'a [String],
     /// Connections in the file, including any beyond `flows`.
     total: usize,
+    /// Connections left out because they are not encrypted web traffic, such as name lookups.
+    other_ports: usize,
     packets: u64,
     skipped: u64,
     truncated: bool,
@@ -37,6 +40,11 @@ struct Row {
     gap_ms: Vec<u16>,
     class: u8,
     known: bool,
+    /// False when the connection was already open when the capture began, so there is no answer.
+    opening_seen: bool,
+    /// Site name the browser sent in the clear, and the app it belongs to. The model sees neither.
+    site: Option<String>,
+    truth: Option<&'static str>,
     confidence: u16,
     /// Packets the model needed.
     packets: u32,
@@ -84,7 +92,10 @@ fn row(model: &Forest, f: &Flow, first_ns: u64) -> Option<Row> {
             .collect(),
         gap_ms: f.state.gap_ms[..n].to_vec(),
         class: d.verdict.class,
-        known: d.known,
+        known: d.known && f.opening_seen,
+        opening_seen: f.opening_seen,
+        site: f.hello.name().map(str::to_owned),
+        truth: f.hello.name().and_then(app_of),
         confidence: model.chance(d.verdict.confidence),
         packets: d.packets,
         votes,
@@ -97,14 +108,17 @@ pub fn report(capture: &[u8], model: &[u8]) -> String {
         let model = Forest::parse(model)?;
         let (flows, summary) =
             flows_from_capture(capture, Limits::default()).map_err(|e| e.to_string())?;
+        let (web, rest): (Vec<_>, Vec<_>) =
+            flows.iter().filter(|f| f.state.len > 0).partition(|f| f.is_https());
         let first = flows.iter().map(|f| f.first_ns).min().unwrap_or(0);
         let report = Report {
             apps: &model.classes,
-            total: flows.iter().filter(|f| f.state.len > 0).count(),
+            total: web.len(),
+            other_ports: rest.len(),
             packets: summary.packets,
             skipped: summary.skipped,
             truncated: summary.truncated,
-            flows: flows.iter().filter_map(|f| row(&model, f, first)).take(MAX_FLOWS).collect(),
+            flows: web.iter().filter_map(|f| row(&model, f, first)).take(MAX_FLOWS).collect(),
         };
         serde_json::to_string(&report).map_err(|e| e.to_string())
     };

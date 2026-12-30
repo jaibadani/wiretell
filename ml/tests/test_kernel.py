@@ -111,7 +111,7 @@ def test_blocking_cuts_off_only_the_chosen_app(wiretell, cable):
         for gap, size in zip(quick["gap_ms"], quick["size"], strict=True)
     ]
     packets += [(20_000, True, 100)] * 40
-    flow = SynthFlow((bytes([10, 9, 9, 2]), 40_000), (bytes([10, 9, 9, 1]), 5000), 17,
+    flow = SynthFlow((bytes([10, 9, 9, 2]), 40_000), (bytes([10, 9, 9, 1]), 443), 17,
                      1_700_000_000_000_000, packets)  # fmt: skip
     frames = [(us, mac + f[6:]) for us, f in render([flow])]
     app = quick["app"]
@@ -125,7 +125,7 @@ def test_blocking_cuts_off_only_the_chosen_app(wiretell, cable):
         def listen():
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            s.bind(("10.9.9.1", 5000))
+            s.bind(("10.9.9.1", 443))
             s.settimeout(0.2)
             return s
 

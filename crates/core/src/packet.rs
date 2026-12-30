@@ -3,6 +3,9 @@
 pub const TCP: u8 = 6;
 pub const UDP: u8 = 17;
 
+/// Encrypted web traffic, over TCP or QUIC. The model has learned nothing else.
+pub const HTTPS: u16 = 443;
+
 pub const FIN: u8 = 0x01;
 pub const SYN: u8 = 0x02;
 pub const RST: u8 = 0x04;
@@ -25,6 +28,21 @@ pub struct Packet {
     pub payload: u16,
     /// TCP flags, or zero for UDP.
     pub flags: u8,
+}
+
+impl Packet {
+    #[inline(always)]
+    pub fn is_https(&self) -> bool {
+        self.src.port == HTTPS || self.dst.port == HTTPS
+    }
+
+    /// Whether the server sent this, judged from this packet alone.
+    #[inline(always)]
+    pub fn from_server(&self) -> bool {
+        // A SYN-ACK is only ever sent by the server.
+        self.flags & (SYN | ACK) == SYN | ACK
+            || self.src.port == HTTPS && self.dst.port != HTTPS && self.flags & SYN == 0
+    }
 }
 
 #[inline(always)]
