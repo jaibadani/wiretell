@@ -1,0 +1,49 @@
+# The live stack: collector, storage, dashboard and monitoring. Every port listens on this machine
+# only, because the collector has no login.
+#
+#   docker compose up --build
+#   sudo target/release/wiretell live eth0 | curl -sNT - http://localhost:8000/ingest
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8-alpine
+    environment:
+      CLICKHOUSE_PASSWORD: wiretell
+    volumes: [flows:/var/lib/clickhouse]
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8123/ping]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: { context: ., dockerfile: ml/Dockerfile }
+    environment:
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_PASSWORD: wiretell
+      WIRETELL_REFERENCE: /app/models/reference.json
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      clickhouse: { condition: service_healthy }
+
+  web:
+    build:
+      context: web
+      args: { NEXT_PUBLIC_API: http://localhost:8000 }
+    ports: ["127.0.0.1:3000:80"]
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    volumes: [./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/wiretell/dashboard.json
+    volumes:
+      - ./deploy/grafana/datasource.yml:/etc/grafana/provisioning/datasources/wiretell.yml:ro
+      - ./deploy/grafana/dashboard.json:/etc/wiretell/dashboard.json:ro
+    ports: ["127.0.0.1:3001:3000"]
+
+volumes:
+  flows:
