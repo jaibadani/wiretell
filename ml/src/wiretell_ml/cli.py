@@ -25,6 +25,8 @@ def main() -> None:
     sub.add_parser("final", help="build and score the model that ships")
     c = sub.add_parser("sample", help="write the demo capture")
     c.add_argument("--out", type=Path, default=Path("../web/public"))
+    c = sub.add_parser("own", help="score the model on captures you recorded")
+    c.add_argument("folder", type=Path)
     sub.add_parser("drift", help="replay the year under different retraining policies")
     sub.add_parser("evasion", help="measure what hiding from the classifier costs")
     sub.add_parser("attacks", help="test attack detection on CIC-IDS2017")
@@ -55,6 +57,10 @@ def main() -> None:
         from .final import sample_capture
 
         sample_capture(a.out)
+    elif a.cmd == "own":
+        from .own import run as own
+
+        own(a.folder)
     elif a.cmd in ("drift", "evasion", "attacks"):
         from importlib import import_module
 
