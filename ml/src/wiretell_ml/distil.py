@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 
-from .features import NAMES
+from .features import SHIPPED_NAMES
 
-MAX_CLASSES, MAX_TREES, MAX_DEPTH = 32, 24, 28  # keep equal to crates/core/src/model.rs
+MAX_CLASSES, MAX_TREES, MAX_DEPTH = 64, 24, 28  # keep equal to crates/core/src/model.rs
 LEAF = 0xFFFF
 
 
@@ -26,9 +26,9 @@ class Student:
             min_samples_leaf=smallest, n_jobs=4, random_state=seed,
         )  # fmt: skip
 
-    def fit(self, x: np.ndarray, soft: np.ndarray) -> Student:
+    def fit(self, x: np.ndarray, soft: np.ndarray, weight=None) -> Student:
         self.k = soft.shape[1]
-        self.model.fit(x, soft)
+        self.model.fit(x, soft, sample_weight=weight)
         self._flatten()
         return self
 
@@ -87,7 +87,7 @@ class Student:
         """``calibration[i]`` is the chance, in thousandths, that a vote share of i% is right."""
         assert len(calibration) == 101
         assert self.nodes[:, 2].max() == LEAF
-        assert self.nodes[self.nodes[:, 2] != LEAF, 2].max() < len(NAMES)
+        assert self.nodes[self.nodes[:, 2] != LEAF, 2].max() < len(SHIPPED_NAMES)
         head = [self.trees, len(self.nodes), len(self.votes), len(classes), len(exits), known]
         with path.open("wb") as f:
             f.write(b"WTM2" + struct.pack("<6I", *head))

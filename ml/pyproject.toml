@@ -44,5 +44,8 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "NPY"]
 
+[tool.ruff.lint.per-file-ignores]
+"src/wiretell_ml/quic.py" = ["E501"]  # one long pattern per app reads best as a table
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

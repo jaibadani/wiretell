@@ -34,7 +34,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         <main className="main">{children}</main>
         <footer className="footer">
           Built by jaibadani. Trained on{" "}
-          <a href="https://zenodo.org/records/10608607">CESNET-TLS-Year22</a>, CC BY 4.0.
+          <a href="https://zenodo.org/records/10608607">CESNET-TLS-Year22</a> and{" "}
+          <a href="https://zenodo.org/records/17249078">CESNET-QUICEXT-25</a>, CC BY 4.0.
         </footer>
       </body>
     </html>

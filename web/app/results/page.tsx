@@ -21,6 +21,13 @@ const SPLITS: Record<string, string> = {
   "end of year": "Eight months later",
 };
 
+const KINDS: Record<string, string> = {
+  "TLS, 2022": "TLS, recorded in 2022",
+  "TLS, larger hellos": "TLS, with the larger opening simulated",
+  "QUIC, 2025": "QUIC, recorded in May 2025",
+  "QUIC, larger hellos": "QUIC, with the larger opening simulated",
+};
+
 const COLORS = ["#f47230", "#257de0", "#00b894", "#f2a600"];
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -39,7 +46,6 @@ export default function Page() {
     policy("Every 4 weeks"),
   ];
   const tcp = kernel.throughput.slice(0, 2);
-  const udp = kernel.throughput.slice(2);
   const unseen = attacks.filter((a) => a.test === "unseen family");
   const seen = (family: string) =>
     attacks.find((a) => a.test === "shuffled" && a.family === family);
@@ -117,16 +123,56 @@ export default function Page() {
       </section>
 
       <section>
+        <h2>Today&apos;s traffic needed new training data</h2>
+        <p>
+          The first version learned only from TLS connections of 2022. On traffic from late 2026
+          nearly every answer was wrong, for two reasons: browsers now open with a message three times
+          as long, and much of the web has moved to QUIC. The model that ships therefore also learns
+          from QUIC connections recorded up to April 2025, and from older connections rebuilt with
+          the larger opening. It knows {final.apps} apps and background services instead of 30.
+        </p>
+        <div className="scroll">
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Kind of connection</th>
+                <th>Score</th>
+                <th>Right app</th>
+                <th>Right company</th>
+                <th>Packets needed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(final.student.groups).map(([name, g]) => (
+                <tr key={name}>
+                  <td>{KINDS[name] ?? name}</td>
+                  <td>{g.macro_f1.toFixed(2)}</td>
+                  <td>{pct(g.right)}</td>
+                  <td>{pct(g.right_company)}</td>
+                  <td>{g.packets.toFixed(1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Apps of one company share servers, so the model often finds the company and misses the
+          app. The rows with a larger opening are simulated, so expect less from real traffic.
+        </p>
+      </section>
+
+      <section>
         <h2>A copy small enough for the kernel</h2>
         <p>
           The large model teaches a forest of {final.chosen_student.trees} small trees that uses
-          whole numbers only. It scores {final.student.test.toFixed(3)} against the teacher&apos;s{" "}
+          whole numbers only. Over all four kinds of traffic it
+          scores {final.student.test.toFixed(3)} against the teacher&apos;s{" "}
           {final.teacher.test.toFixed(3)}, and runs inside Linux in{" "}
           {kernel.classify_kernel_us.toFixed(1)} microseconds. On{" "}
           {kernel.identical_flows.toLocaleString("en")} recorded flows the kernel, the server
           program and Python gave the same answer every time. Watching a link costs{" "}
-          {pct(1 - tcp[1]!.gbps / tcp[0]!.gbps)} of its speed for one large stream, and about{" "}
-          {pct(1 - udp[1]!.gbps / udp[0]!.gbps)} for a flood of the smallest packets.
+          {pct(1 - tcp[1]!.gbps / tcp[0]!.gbps)} of its speed for one large stream. For a flood of the
+          smallest packets the difference was smaller than the noise between runs.
         </p>
         <Bars
           label={`Gigabits per second over a virtual cable, ${kernel.rounds} runs each way`}
@@ -139,7 +185,7 @@ export default function Page() {
       <section>
         <h2>Most answers come before the 30th packet</h2>
         <p>
-          The model answers after 3, 5 or 10 packets when it is sure enough. At the chosen setting
+          The model answers after {final.student.exits.map(([p]) => p).join(", ").replace(/, (\d+)$/, " or $1")} packets when it is sure enough. At the chosen setting
           it needs {final.student.packets.toFixed(1)} packets on average. When it says a number like
           80%, that number is off by {(final.student.calibration_error[1]! * 100).toFixed(1)}{" "}
           points on average.
@@ -153,9 +199,9 @@ export default function Page() {
       <section>
         <h2>Knowing what it does not know</h2>
         <p>
-          Ten apps were kept out of training. The shipped model calls{" "}
-          {pct(final.unknown.unknown_flagged)} of their connections unknown, and wrongly does so for{" "}
-          {pct(1 - final.unknown.known_kept)} of connections from apps it knows.
+          Ten apps and a fifth of the smaller QUIC sites were kept out of training. The shipped model
+          calls {pct(final.unknown.unknown_flagged)} of their connections unknown, and wrongly does so
+          for {pct(1 - final.unknown.known_kept)} of connections from apps it knows.
         </p>
         <Bars
           label="Share of connections flagged as unknown, for apps the model never saw"

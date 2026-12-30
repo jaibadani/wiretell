@@ -63,6 +63,7 @@ impl Kernel {
             trees: model.trees as u32,
             exits: model.exits.len() as u32,
             known: model.known.into(),
+            other: model.other.map_or(0, |c| u32::from(c) + 1),
             idle_ns: 65_000_000_000,
             ..Settings::default()
         };

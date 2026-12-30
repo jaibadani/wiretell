@@ -52,7 +52,7 @@ CONFIDENCE = Histogram(
     "wiretell_confidence", "Confidence of answers", buckets=[i / 10 for i in range(1, 11)]
 )
 PACKETS = Histogram(
-    "wiretell_packets_needed", "Packets before answering", buckets=[3, 5, 10, 20, 30]
+    "wiretell_packets_needed", "Packets before answering", buckets=[6, 10, 16, 23, 30]
 )
 DRIFT = Gauge("wiretell_drift_score", "Shift of live traffic from the training data")
 DOUBT = Gauge("wiretell_recent_confidence", "Mean confidence of the latest connections")

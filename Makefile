@@ -14,6 +14,7 @@ test:
 
 data:
 	cd ml && uv run wiretell-ml cesnet --out ../data/cesnet
+	cd ml && uv run wiretell-ml quic --out ../data/quic
 
 # Needs nightly Rust and bpf-linker, see docs/05-kernel.md
 ebpf:

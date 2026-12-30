@@ -1,7 +1,7 @@
 "use client";
 
 import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
-import { type Report, appName, classify } from "@/lib/wiretell";
+import { type Report, appName, classify, companyGuess, judge } from "@/lib/wiretell";
 import styles from "./Demo.module.css";
 import { FlowList } from "./FlowList";
 import { Hero } from "./Hero";
@@ -45,7 +45,7 @@ export function Demo() {
     setError(undefined);
     try {
       const report = await classify(new Uint8Array(await file.arrayBuffer()));
-      if (report.flows.length === 0) throw new Error("it holds no TCP or UDP connections with data");
+      if (report.flows.length === 0) throw new Error("it holds no encrypted web connections (port 443)");
       setLoaded({ name: file.name, report });
     } catch (e) {
       setError(`Could not read ${file.name}: ${e instanceof Error ? e.message : e}.`);
@@ -92,7 +92,8 @@ export function Demo() {
           <h2>Try your own traffic</h2>
           <p>
             Drop a pcap or pcapng file here, for example one saved from Wireshark. It is read by
-            your browser and never uploaded.
+            your browser and never uploaded. Start the capture before you open the site. The real
+            site name is shown beside each guess, but the model never sees it.
           </p>
         </div>
         <div className={styles.actions}>
@@ -144,11 +145,19 @@ export function Demo() {
 function summary(r: Report) {
   const count = new Map<string, number>();
   for (const f of r.flows) {
-    const name = f.known ? appName(r.apps[f.class]!) : "unknown";
+    const company = companyGuess(f, r.apps);
+    const name = f.known ? appName(r.apps[f.class]!) : company ? `something from ${company}` : "unknown";
     count.set(name, (count.get(name) ?? 0) + 1);
   }
   const top = [...count].sort((a, b) => b[1] - a[1]).slice(0, 4);
   const shown = r.total > r.flows.length ? `, showing the first ${r.flows.length}` : "";
   const cut = r.truncated ? " The file ends in the middle of a packet." : "";
-  return `${r.total} connections${shown}. Most common: ${top.map(([n, c]) => `${n} (${c})`).join(", ")}.${cut} The model knows 30 apps as they looked in 2022, so expect it to miss newer ones.`;
+  const checked = r.flows.filter((f) => f.truth && f.opening_seen).map((f) => judge(f, r.apps, f.truth!));
+  const tally = (v: string) => checked.filter((c) => c === v).length;
+  const score = checked.length
+    ? ` The site name shows the real app for ${checked.length} of them: the model named ${tally("right")} exactly and got only the company right for ${tally("company")}.`
+    : "";
+  const late = r.flows.filter((f) => !f.opening_seen).length;
+  const skipped = late ? ` ${late} were already open when the capture began, so the model gives no answer for them.` : "";
+  return `${r.total} encrypted web connections${shown}. Most common guesses: ${top.map(([n, c]) => `${n} (${c})`).join(", ")}.${score}${skipped}${cut}`;
 }

@@ -5,8 +5,10 @@ watches a real network interface.
 
 ## In the browser
 
-The Rust classifier is compiled to WebAssembly (about 120 KB) and downloads the same model file the
-kernel uses (3.2 MB compressed). A capture you open is read on your own computer and never uploaded.
+The Rust classifier is compiled to WebAssembly (about 190 KB) and downloads the same model file the
+kernel uses (6.6 MB compressed). A capture you open is read on your own computer and never uploaded.
+Beside each guess the page shows the site name found in the capture, which the model never sees. When no
+single app is likely enough but one company is, it says "Something from Google" instead of nothing.
 The sample on the front page is 60 real connections picked at random from weeks the model never saw:
 48 from apps it knows and 12 from apps it does not. It gets some wrong, and the page says which.
 

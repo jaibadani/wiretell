@@ -16,6 +16,9 @@ def main() -> None:
     c.add_argument("--workers", type=int, default=6)
     c.add_argument("--weeks", type=lambda s: {int(x) for x in s.split(",")}, default=None)
 
+    c = sub.add_parser("quic", help="download and sample CESNET-QUICEXT-25")
+    c.add_argument("--out", type=Path, default=Path("../data/quic"))
+
     c = sub.add_parser("audit", help="measure how much careless test sets inflate the score")
     c.add_argument("--out", type=Path, default=Path("../results"))
 
@@ -26,7 +29,7 @@ def main() -> None:
     c = sub.add_parser("sample", help="write the demo capture")
     c.add_argument("--out", type=Path, default=Path("../web/public"))
     c = sub.add_parser("own", help="score the model on captures you recorded")
-    c.add_argument("folder", type=Path)
+    c.add_argument("path", type=Path, help="a capture or a folder of them")
     sub.add_parser("drift", help="replay the year under different retraining policies")
     sub.add_parser("evasion", help="measure what hiding from the classifier costs")
     sub.add_parser("attacks", help="test attack detection on CIC-IDS2017")
@@ -37,6 +40,10 @@ def main() -> None:
         from .cesnet import build
 
         build(a.out, a.cap, a.workers, a.weeks)
+    elif a.cmd == "quic":
+        from .quic import build
+
+        build(a.out)
     elif a.cmd == "audit":
         import json
 
@@ -60,7 +67,7 @@ def main() -> None:
     elif a.cmd == "own":
         from .own import run as own
 
-        own(a.folder)
+        own(a.path)
     elif a.cmd in ("drift", "evasion", "attacks"):
         from importlib import import_module
 

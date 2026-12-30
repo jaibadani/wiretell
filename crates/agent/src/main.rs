@@ -11,6 +11,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
 use serde::Serialize;
 use wiretell_core::flow::{FlowState, MAX_PACKETS, N_FEATURES, features};
+use wiretell_core::hello::app_of;
 use wiretell_core::model::{Decision, Forest, Verdict};
 use wiretell_core::packet::Endpoint;
 use wiretell_core::table::{Flow, Limits, flows_from_capture};
@@ -161,6 +162,12 @@ struct Answer<'a> {
     nearest: &'a str,
     /// Measured chance that an answer like this one is right.
     confidence: f32,
+    /// Site name the client sent in the clear. The model does not see it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    site: Option<&'a str>,
+    /// The app that site belongs to, to check the guess against.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    truth: Option<&'static str>,
     /// Packets seen before answering.
     packets: u32,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -187,6 +194,8 @@ impl<'a> Answer<'a> {
             app: d.known.then_some(nearest),
             nearest,
             confidence: f32::from(m.chance(d.verdict.confidence)) / 1000.0,
+            site: None,
+            truth: None,
             packets: d.packets,
             blocked: false,
             size: (0..n)
@@ -202,16 +211,25 @@ fn classify(file: &Path, model: &Path) -> Result<()> {
     let bytes = std::fs::read(file).with_context(|| format!("reading {}", file.display()))?;
     let (flows, _) = flows_from_capture(&bytes, Limits::default())?;
     let mut out = BufWriter::new(std::io::stdout().lock());
-    for f in &flows {
-        if let Some(d) = model.decide(&f.state, true) {
-            serde_json::to_writer(
-                &mut out,
-                &Answer::new(&model, (&f.client, &f.server), f.proto, &f.state, d),
-            )?;
-            out.write_all(b"\n")?;
+    let mut other = 0;
+    for f in flows.iter().filter(|f| f.state.len > 0) {
+        if !f.is_https() {
+            other += 1;
+            continue;
         }
+        let Some(mut d) = model.decide(&f.state, true) else { continue };
+        d.known &= f.opening_seen;
+        let mut a = Answer::new(&model, (&f.client, &f.server), f.proto, &f.state, d);
+        a.site = f.hello.name();
+        a.truth = a.site.and_then(app_of);
+        serde_json::to_writer(&mut out, &a)?;
+        out.write_all(b"\n")?;
     }
-    Ok(out.flush()?)
+    out.flush()?;
+    if other > 0 {
+        eprintln!("left out {other} connections that are not encrypted web traffic (port 443)");
+    }
+    Ok(())
 }
 
 /// Recorded flows with the answers Python gave: a count, then for each flow 30 signed sizes
@@ -368,7 +386,9 @@ fn bench(flows: &Path, model: &Path, object: &Path) -> Result<()> {
     frame[14] = 0x45;
     frame[17] = 28;
     frame[23] = 17;
+    frame[36..38].copy_from_slice(&443u16.to_be_bytes());
     frame[39] = 8;
+    frame[42] = 0xc0; // looks like the start of a QUIC connection
     println!("track one packet, in kernel:  {:?}", kernel.time_packet(&frame, 1_000_000)?);
     Ok(())
 }

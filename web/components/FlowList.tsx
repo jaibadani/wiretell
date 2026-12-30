@@ -1,24 +1,62 @@
 "use client";
 
 import { useState } from "react";
-import { type Report, appName, bytes } from "@/lib/wiretell";
+import { type Flow, type Report, appName, bytes, companyGuess, judge } from "@/lib/wiretell";
 import { FlowDetail } from "./FlowDetail";
 import styles from "./FlowList.module.css";
 import { Tape } from "./Tape";
 
 const PAGE = 25;
 
+const VERDICT = {
+  right: "✓ Right",
+  company: "≈ Right company",
+  wrong: "✗ Wrong",
+  unsure: "– No answer",
+};
+
+function Guess({ flow: f, apps }: { flow: Flow; apps: string[] }) {
+  const nearest = appName(apps[f.class]!);
+  const sure = `${Math.round(f.confidence / 10)}%`;
+  const company = companyGuess(f, apps);
+  if (!f.opening_seen)
+    return (
+      <>
+        <strong>Joined too late</strong>
+        <span className="soft">It was already open when the capture began</span>
+      </>
+    );
+  if (f.known)
+    return (
+      <>
+        <strong>{nearest}</strong>
+        <span className="soft">
+          {sure} sure after {f.packets} {f.packets === 1 ? "packet" : "packets"}
+        </span>
+      </>
+    );
+  return (
+    <>
+      <strong>{company ? `Something from ${company}` : "Not a known app"}</strong>
+      <span className="soft">{apps[f.class] === "other" ? "No app on the list fits" : `Closest is ${nearest}, ${sure}`}</span>
+    </>
+  );
+}
+
 export function FlowList({ report, truth }: { report: Report; truth?: Record<string, string> }) {
   const [open, setOpen] = useState<number>();
   const [count, setCount] = useState(PAGE);
   return (
     <>
+      <div className={styles.columns} aria-hidden>
+        <span>What the model says</span>
+        <span>The packets it saw</span>
+        <span>{truth ? "What it really was" : "Where it really went"}</span>
+      </div>
       <ul className={styles.list}>
         {report.flows.slice(0, count).map((f, i) => {
-          const guess = report.apps[f.class]!;
-          const real = truth?.[f.client];
-          const taught = real !== undefined && report.apps.includes(real);
-          const right = real === undefined ? undefined : taught ? f.known && guess === real : !f.known;
+          const real = truth?.[f.client] ?? f.truth ?? undefined;
+          const verdict = real && f.opening_seen ? judge(f, report.apps, real) : undefined;
           return (
             <li key={i} className={styles.item}>
               <button
@@ -28,21 +66,21 @@ export function FlowList({ report, truth }: { report: Report; truth?: Record<str
                 onClick={() => setOpen(open === i ? undefined : i)}
               >
                 <span className={styles.app}>
-                  <strong>{f.known ? appName(guess) : "Not a known app"}</strong>
-                  <span className="soft">
-                    {f.known
-                      ? `${Math.round(f.confidence / 10)}% sure after ${f.packets} ${f.packets === 1 ? "packet" : "packets"}`
-                      : `Closest is ${appName(guess)}, ${Math.round(f.confidence / 10)}%`}
-                  </span>
+                  <Guess flow={f} apps={report.apps} />
                 </span>
                 <span className={styles.strip}>
                   <Tape size={f.size} gap={f.gap_ms} answeredAt={f.packets} />
                 </span>
                 <span className={styles.end}>
-                  {real !== undefined ? (
+                  {truth && verdict ? (
                     <>
-                      <strong>{right ? "✓ Right" : "✗ Wrong"}</strong>
-                      <span className="soft">It was {appName(real)}</span>
+                      <strong>{VERDICT[verdict]}</strong>
+                      <span className="soft">It was {appName(real!)}</span>
+                    </>
+                  ) : f.site ? (
+                    <>
+                      <strong>{f.site}</strong>
+                      <span className="soft">{verdict ? VERDICT[verdict] : bytes(f.bytes_up + f.bytes_down)}</span>
                     </>
                   ) : (
                     <>

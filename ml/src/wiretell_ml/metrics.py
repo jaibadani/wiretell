@@ -18,6 +18,11 @@ def macro_f1(y: np.ndarray, p: np.ndarray, k: int, w: np.ndarray | None = None) 
     return float(f1_per_class(confusion(y, p, k, w)).mean())
 
 
+def macro_f1_present(y: np.ndarray, p: np.ndarray, k: int, least: int = 30) -> float:
+    """Macro F1 over the classes that have at least ``least`` flows in this test set."""
+    return float(f1_per_class(confusion(y, p, k))[np.bincount(y, minlength=k) >= least].mean())
+
+
 def clustered_interval(
     y: np.ndarray, p: np.ndarray, k: int, groups: np.ndarray, reps: int = 200, seed: int = 0
 ) -> tuple[float, float]:
