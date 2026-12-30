@@ -33,6 +33,10 @@ def _frame(f: SynthFlow, up: bool, payload: int, flags: int) -> bytes:
         ip = struct.pack(
             "!BBHHHBBH4s4s", 0x45, 0, 20 + len(l4), 0, 0x4000, 64, f.proto, 0, src, dst
         )
+        total = sum(struct.unpack("!10H", ip))
+        total = (total & 0xFFFF) + (total >> 16)
+        total = (total & 0xFFFF) + (total >> 16)
+        ip = ip[:10] + struct.pack("!H", ~total & 0xFFFF) + ip[12:]  # receivers check this
         kind = 0x0800
     else:
         ip = struct.pack("!IHBB16s16s", 6 << 28, len(l4), f.proto, 64, src, dst)

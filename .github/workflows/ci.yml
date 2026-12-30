@@ -25,16 +25,38 @@ jobs:
 
   python:
     runs-on: ubuntu-latest
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8-alpine
+        env: { CLICKHOUSE_PASSWORD: wiretell }
+        ports: ["8123:8123"]
+        options: --health-cmd "wget -qO- http://127.0.0.1:8123/ping" --health-interval 2s --health-retries 30
+    env:
+      CLICKHOUSE_URL: http://localhost:8123
+      CLICKHOUSE_PASSWORD: wiretell
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: rustup show
-      - run: uv sync --locked
+      - run: uv sync --locked --extra api
         working-directory: ml
-      - run: uv run ruff format --check . && uv run ruff check .
+      - run: uv run --no-sync ruff format --check . && uv run --no-sync ruff check .
         working-directory: ml
-      - run: uv run pytest -q
+      - run: uv run --no-sync pytest -q -rs
         working-directory: ml
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup target add wasm32-unknown-unknown
+      - run: make web
+      - run: pnpm install --frozen-lockfile && pnpm check && pnpm build
+        working-directory: web
 
   # Builds the eBPF program, loads it into the runner's kernel and sends real packets through it.
   kernel:

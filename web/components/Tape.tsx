@@ -21,6 +21,7 @@ export function Tape({
   gap,
   answeredAt,
   shown = size.length,
+  ghost = true,
   height = 44,
   width = 560,
   onPoint,
@@ -29,6 +30,8 @@ export function Tape({
   gap: number[];
   answeredAt?: number;
   shown?: number;
+  /** Draw packets after `shown` faintly instead of leaving them out. */
+  ghost?: boolean;
   height?: number;
   width?: number;
   onPoint?: (packet: number) => void;
@@ -57,7 +60,7 @@ export function Tape({
           height={tall(s)}
           rx={1}
           className={s > 0 ? styles.up : styles.down}
-          opacity={i < shown ? 1 : 0.18}
+          opacity={i < shown ? 1 : ghost ? 0.18 : 0}
         />
       ))}
       {last !== undefined && (

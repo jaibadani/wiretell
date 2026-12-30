@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from wiretell_ml.synth import random_flows, render
+from wiretell_ml.synth import SynthFlow, random_flows, render
 
 ROOT = Path(__file__).resolve().parents[2]
 OBJECT = ROOT / "crates/ebpf/target/bpfel-unknown-none/release/wiretell-ebpf"
@@ -42,6 +42,24 @@ def cable():
         ip("netns", "del", NS)
 
 
+def inside(make):
+    """Run ``make`` in the cable's namespace. Sockets stay in the namespace they were made in."""
+    back = os.open("/proc/self/ns/net", os.O_RDONLY)
+    with open(f"/run/netns/{NS}") as ns:
+        os.setns(ns.fileno(), os.CLONE_NEWNET)
+    try:
+        return make()
+    finally:
+        os.setns(back, os.CLONE_NEWNET)
+        os.close(back)
+
+
+def raw_sender():
+    s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+    s.bind(("left", 0))
+    return s
+
+
 def watch(frames, *extra, seconds=16):
     """Send frames down the cable while the kernel program watches the far end."""
     cmd = ["ip", "netns", "exec", NS, ROOT / "target/debug/wiretell", "live", "right",
@@ -50,15 +68,7 @@ def watch(frames, *extra, seconds=16):
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     assert "watching" in proc.stderr.readline()
 
-    back = os.open("/proc/self/ns/net", os.O_RDONLY)
-    with open(f"/run/netns/{NS}") as ns:
-        os.setns(ns.fileno(), os.CLONE_NEWNET)
-    try:
-        s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
-        s.bind(("left", 0))
-    finally:
-        os.setns(back, os.CLONE_NEWNET)
-        os.close(back)
+    s = inside(raw_sender)
     start, first = time.monotonic(), frames[0][0]
     for us, frame in frames:
         wait = (us - first) / 1e6 - (time.monotonic() - start)
@@ -80,3 +90,55 @@ def test_every_connection_is_answered_once(wiretell, cable):
     ports = [int(a["client"].rsplit(":", 1)[1]) for a in answers]
     assert sorted(ports) == sorted(f.client[1] for f in flows)
     assert all(a["packets"] <= 30 for a in answers)
+
+
+def test_blocking_cuts_off_only_the_chosen_app(wiretell, cable):
+    """The listener stands in for an app's server and counts what still reaches it."""
+    ip("-n", NS, "addr", "add", "10.9.9.1/24", "dev", "right")
+    link = subprocess.run(["ip", "-n", NS, "-j", "link", "show", "right"], capture_output=True)
+    mac = bytes.fromhex(json.loads(link.stdout)[0]["address"].replace(":", ""))
+    # The demo connection the model is surest of, followed by more packets.
+    quick = max(
+        (
+            a
+            for a in wiretell("classify", ROOT / "web/public/sample.pcap", "--model", MODEL)
+            if a["app"] and len(a["size"]) == 30 and sum(a["gap_ms"]) < 5_000
+        ),
+        key=lambda a: a["confidence"],
+    )
+    packets = [
+        (gap * 1000, size > 0, abs(size))
+        for gap, size in zip(quick["gap_ms"], quick["size"], strict=True)
+    ]
+    packets += [(20_000, True, 100)] * 40
+    flow = SynthFlow((bytes([10, 9, 9, 2]), 40_000), (bytes([10, 9, 9, 1]), 5000), 17,
+                     1_700_000_000_000_000, packets)  # fmt: skip
+    frames = [(us, mac + f[6:]) for us, f in render([flow])]
+    app = quick["app"]
+    other = "zoom" if app != "zoom" else "slack"
+    sent = sum(up for _, up, _ in packets)
+    before = sum(size > 0 for size in quick["size"][: quick["packets"]])
+
+    received = {}
+    for blocked in (app, other):
+
+        def listen():
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("10.9.9.1", 5000))
+            s.settimeout(0.2)
+            return s
+
+        server = inside(listen)
+        answers = watch(frames, "--block", blocked, "--block-confidence", "0", seconds=9)
+        assert [a["nearest"] for a in answers] == [app]
+        count = 0
+        try:
+            while server.recv(2000):
+                count += 1
+        except TimeoutError:
+            pass
+        server.close()
+        received[blocked] = count
+    assert received[other] == sent
+    assert received[app] <= before  # nothing passes once the model has decided

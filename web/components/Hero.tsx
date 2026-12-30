@@ -57,8 +57,10 @@ export function Hero({ report, truth }: { report?: Report; truth?: Record<string
       <div className={styles.stage}>
         {flow ? (
           <Tape
-            size={flow.size.slice(0, upto)}
-            gap={flow.gap_ms.slice(0, upto)}
+            size={flow.size}
+            gap={flow.gap_ms}
+            shown={upto}
+            ghost={false}
             answeredAt={answered ? flow.packets : undefined}
             height={92}
             width={620}
