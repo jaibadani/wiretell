@@ -43,17 +43,18 @@ packet → tracking stage → (6th, 10th, 16th or 30th packet, or the connection
 
 | Check | Result |
 |---|---|
-| Kernel, server and Python answers on 108,000 recorded flows | all identical |
-| Classify one connection in the kernel | 2.6 µs |
-| The same work in the server program | 5.4 µs |
-| Track one packet | 0.13 µs |
-| One TCP stream over a virtual cable | 15.8 Gbit/s without, 15.3 Gbit/s with (3% less) |
-| Smallest UDP packets, as fast as possible | 0.29 Gbit/s without, 0.27 Gbit/s with (8% less) |
+| Kernel, server and Python answers on 100,000 recorded flows | all identical |
+| Classify one connection in the kernel | 4.8 µs |
+| The same work in the server program | 7.7 µs |
+| Track one packet | 0.18 µs |
+| One TCP stream over a virtual cable | 15.0 Gbit/s without, 14.4 Gbit/s with (4% less) |
+| Smallest UDP packets, as fast as possible | 0.20 Gbit/s without, 0.21 Gbit/s with (no measurable difference) |
 
 The first four are from `wiretell check` and `wiretell bench` (median of three runs). The last two
 are medians of ten runs each way from `scripts/throughput.sh`. The machine is a virtual one with
-four CPU cores, and the UDP runs varied a lot (0.17 to 0.34 Gbit/s without Wiretell), so read the
-UDP cost as roughly, not exactly, 8%.
+four CPU cores, and the UDP runs varied a lot (0.17 to 0.33 Gbit/s without Wiretell), so a cost of a few
+percent there would not show. The UDP packets do not look like the start of a QUIC connection, so they are
+looked up but not stored.
 
 ## Run it
 

@@ -88,6 +88,8 @@ export async function classify(capture: Uint8Array): Promise<Report> {
   wasm.release(m, model.length);
   const report = JSON.parse(text) as Report | { error: string };
   if ("error" in report) throw new Error(report.error);
+  // Connections without an answer go last, so the page opens on the ones that have one.
+  report.flows.sort((x, y) => Number(y.opening_seen) - Number(x.opening_seen));
   return report;
 }
 

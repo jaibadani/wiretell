@@ -46,7 +46,6 @@ export default function Page() {
     policy("Every 4 weeks"),
   ];
   const tcp = kernel.throughput.slice(0, 2);
-  const udp = kernel.throughput.slice(2);
   const unseen = attacks.filter((a) => a.test === "unseen family");
   const seen = (family: string) =>
     attacks.find((a) => a.test === "shuffled" && a.family === family);
@@ -126,7 +125,7 @@ export default function Page() {
       <section>
         <h2>Today&apos;s traffic needed new training data</h2>
         <p>
-          The first version learned only from TLS connections of 2022. On a capture from late 2026
+          The first version learned only from TLS connections of 2022. On traffic from late 2026
           nearly every answer was wrong, for two reasons: browsers now open with a message three times
           as long, and much of the web has moved to QUIC. The model that ships therefore also learns
           from QUIC connections recorded up to April 2025, and from older connections rebuilt with
@@ -166,13 +165,14 @@ export default function Page() {
         <h2>A copy small enough for the kernel</h2>
         <p>
           The large model teaches a forest of {final.chosen_student.trees} small trees that uses
-          whole numbers only. It scores {final.student.test.toFixed(3)} against the teacher&apos;s{" "}
+          whole numbers only. Over all four kinds of traffic it
+          scores {final.student.test.toFixed(3)} against the teacher&apos;s{" "}
           {final.teacher.test.toFixed(3)}, and runs inside Linux in{" "}
           {kernel.classify_kernel_us.toFixed(1)} microseconds. On{" "}
           {kernel.identical_flows.toLocaleString("en")} recorded flows the kernel, the server
           program and Python gave the same answer every time. Watching a link costs{" "}
-          {pct(1 - tcp[1]!.gbps / tcp[0]!.gbps)} of its speed for one large stream, and about{" "}
-          {pct(1 - udp[1]!.gbps / udp[0]!.gbps)} for a flood of the smallest packets.
+          {pct(1 - tcp[1]!.gbps / tcp[0]!.gbps)} of its speed for one large stream. For a flood of the
+          smallest packets the difference was smaller than the noise between runs.
         </p>
         <Bars
           label={`Gigabits per second over a virtual cable, ${kernel.rounds} runs each way`}

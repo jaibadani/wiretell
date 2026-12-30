@@ -120,12 +120,19 @@ def sample_capture(folder: Path, seed: int = 0) -> None:
     rng = np.random.default_rng(seed)
     tests = ship.test()
     known = join([f[f.label < K - 1] for f in tests.values()])
+    quic = np.concatenate(
+        [np.full((f.label < K - 1).sum(), name.startswith("QUIC")) for name, f in tests.items()]
+    )
     # Equal chances for every app and kind of traffic.
     chance = 1.0 / np.bincount(known.label, minlength=K)[known.label]
-    known = known[rng.choice(len(known), 4000, replace=False, p=chance / chance.sum())]
+    picked = rng.choice(len(known), 4000, replace=False, p=chance / chance.sum())
+    known, quic = known[picked], quic[picked]
     other = load(ship.TEST_WEEKS, HELD_OUT, per_app=60)
     flows, truth = [], {}
-    for f, names, count in ((known, SHIPPED, 48), (other, HELD_OUT, 12)):
+    for f, names, count, udp in (
+        (known, SHIPPED, 48, quic),
+        (other, HELD_OUT, 12, np.zeros(len(other), bool)),
+    ):
         # Longer silences would split a connection in two when it is read back.
         usable = (f.gap.max(1) < 60_000) & (f.gap.sum(1, dtype=np.int64) < 280_000)
         for i in rng.permutation(np.flatnonzero(usable))[:count]:
@@ -135,7 +142,7 @@ def sample_capture(folder: Path, seed: int = 0) -> None:
                 for j in range(f.length[i])
             ]
             client = (bytes([10, 0, 0, 2 + n % 9]), 50_000 + n)
-            flows.append(SynthFlow(client, (bytes([192, 0, 2, 1 + n]), 443), 6,
+            flows.append(SynthFlow(client, (bytes([192, 0, 2, 1 + n]), 443), 17 if udp[i] else 6,
                                    1_650_000_000_000_000 + int(rng.integers(0, 90_000_000)),
                                    packets))  # fmt: skip
             truth[f"10.0.0.{2 + n % 9}:{50_000 + n}"] = names[f.label[i]]

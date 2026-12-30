@@ -20,7 +20,7 @@ ip netns add $A && ip netns add $B
 ip link add wtb0 netns $A type veth peer name wtb1 netns $B
 ip -n $A addr add 10.77.0.1/24 dev wtb0 && ip -n $B addr add 10.77.0.2/24 dev wtb1
 ip -n $A link set wtb0 up && ip -n $B link set wtb1 up
-ip netns exec $B iperf3 -s >/dev/null &
+ip netns exec $B iperf3 -s -p 443 >/dev/null &
 server=$!
 sleep 1
 
@@ -34,7 +34,7 @@ run() { # test name, iperf3 options
         watcher=$!
         sleep 1
       fi
-      ip netns exec $A iperf3 -c 10.77.0.2 -t "$seconds" -J "$@" \
+      ip netns exec $A iperf3 -c 10.77.0.2 -p 443 -t "$seconds" -J "$@" \
         | jq -c --arg test "$name" --arg mode $mode '{test: $test, mode: $mode,
             gbps: (.end.sum_received.bits_per_second / 1e9),
             pps: ((.end.sum.packets // 0) / .end.sum_sent.seconds),

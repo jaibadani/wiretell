@@ -1,13 +1,13 @@
 {
- "identical_flows": 108000,
- "classify_kernel_us": 2.6,
- "classify_outside_us": 5.4,
- "track_packet_ns": 129,
+ "identical_flows": 100000,
+ "classify_kernel_us": 4.8,
+ "classify_outside_us": 7.7,
+ "track_packet_ns": 178,
  "rounds": 10,
  "throughput": [
-  {"name": "One TCP stream, Wiretell off", "gbps": 15.79},
-  {"name": "One TCP stream, Wiretell on", "gbps": 15.31},
-  {"name": "Small UDP packets, Wiretell off", "gbps": 0.291},
-  {"name": "Small UDP packets, Wiretell on", "gbps": 0.267}
+  {"name": "One TCP stream, Wiretell off", "gbps": 14.99},
+  {"name": "One TCP stream, Wiretell on", "gbps": 14.40},
+  {"name": "Small UDP packets, Wiretell off", "gbps": 0.205},
+  {"name": "Small UDP packets, Wiretell on", "gbps": 0.212}
  ]
 }
