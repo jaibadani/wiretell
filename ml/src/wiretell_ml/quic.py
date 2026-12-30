@@ -20,7 +20,7 @@ from remotezip import RemoteZip
 
 URL = "https://zenodo.org/api/records/17249078/files/{month}.zip/content"
 # Wednesdays, oldest first.
-TRAIN_DAYS = ("20241016", "20241120", "20250122", "20250212", "20250312", "20250326", "20250409", "20250423")  # fmt: skip  # noqa: E501
+TRAIN_DAYS = ("20241016", "20241120", "20250122", "20250212", "20250312", "20250326", "20250409", "20250423")  # fmt: skip
 VAL_DAYS = ("20250507",)
 TEST_DAYS = ("20250514", "20250521")
 OTHER = "other:"  # followed by the domain, for connections of no app on the list

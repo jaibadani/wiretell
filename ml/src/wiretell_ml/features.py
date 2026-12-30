@@ -2,7 +2,7 @@
 
 ``features`` is what the shipped model uses and must stay identical to ``crates/core/src/flow.rs``.
 It counts packets from the server's first answer, so a longer greeting from the client does not
-shift everything else. ``positions`` simply lists the packets in order. The older experiments use it.
+shift everything else. ``positions`` simply lists the packets in order, for older experiments.
 """
 
 from __future__ import annotations

@@ -54,8 +54,8 @@ UNKNOWN = sorted(
     ]
 )
 
-# The lists above belong to the experiments in docs/02, 03, 06 and 07, and stay as they were so those
-# results can be repeated. The model that ships knows the apps below.
+# The lists above belong to the experiments in docs/02, 03, 06 and 07, and stay as they were so
+# those results can be repeated. The model that ships knows the apps below.
 NEW = [
     "amazon-prime", "apple-icloud", "bing", "booking-com", "chatgpt", "discord", "duckduckgo",
     "ea-games", "gmail", "google-hangouts", "google-maps", "google-translate", "grammarly",
