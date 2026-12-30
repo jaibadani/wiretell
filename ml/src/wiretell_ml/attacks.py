@@ -111,7 +111,9 @@ def run(out: Path) -> None:
     scale = lambda x: np.stack(  # noqa: E731
         [np.searchsorted(ranks[:, i], x[:, i]) / len(ranks) for i in range(x.shape[1])], 1
     )
-    lone = IsolationForest(300, max_samples=4096, n_jobs=4, random_state=0).fit(scale(t.x[learn]))
+    lone = IsolationForest(n_estimators=300, max_samples=4096, n_jobs=4, random_state=0).fit(
+        scale(t.x[learn])
+    )
     odd = lambda x: -lone.score_samples(scale(x))  # noqa: E731
     tuned = odd(t.x[tune])
     for family in sorted(set(FAMILY.values())):
