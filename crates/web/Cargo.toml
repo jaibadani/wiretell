@@ -1,0 +1,18 @@
+[package]
+name = "wiretell-web"
+description = "Wiretell for the browser: read a capture file and classify it without uploading it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wiretell-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

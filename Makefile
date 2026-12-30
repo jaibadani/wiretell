@@ -1,4 +1,4 @@
-.PHONY: check test lint data ebpf
+.PHONY: check test lint data ebpf web
 
 check: lint test
 
@@ -18,3 +18,9 @@ data:
 # Needs nightly Rust and bpf-linker, see docs/05-kernel.md
 ebpf:
 	cd crates/ebpf && cargo build --release
+
+# The browser build of the classifier, and the files the site serves
+web:
+	cargo build -p wiretell-web --target wasm32-unknown-unknown --profile wasm
+	cp target/wasm32-unknown-unknown/wasm/wiretell_web.wasm web/public/wiretell.wasm
+	cp models/apps.wtm web/public/
