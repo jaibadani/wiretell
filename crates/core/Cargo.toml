@@ -1,0 +1,15 @@
+[package]
+name = "wiretell-core"
+description = "Flow tracking, features and model inference shared by the kernel, server and browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["std"]
+# Capture-file parsing and the flow table need an allocator. The kernel build turns this off.
+std = []
+
+[lints]
+workspace = true
