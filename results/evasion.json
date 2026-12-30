@@ -1,0 +1,65 @@
+[
+ {
+  "defence": "None",
+  "unprepared": 0.8614586030128212,
+  "retrained": 0.8614586030128212,
+  "extra_bytes": 0.0,
+  "delay_ms": 0
+ },
+ {
+  "defence": "Pad to 128 bytes",
+  "unprepared": 0.3210581700480259,
+  "retrained": 0.7995144393208763,
+  "extra_bytes": 0.09716702692099877,
+  "delay_ms": 0
+ },
+ {
+  "defence": "Pad to 512 bytes",
+  "unprepared": 0.12188623426238811,
+  "retrained": 0.7351174926509702,
+  "extra_bytes": 0.4384753496538458,
+  "delay_ms": 0
+ },
+ {
+  "defence": "Pad to 1460 bytes",
+  "unprepared": 0.058732805058409415,
+  "retrained": 0.6684192436009594,
+  "extra_bytes": 1.3362924508216447,
+  "delay_ms": 0
+ },
+ {
+  "defence": "Delay up to 10 ms",
+  "unprepared": 0.8101062518061788,
+  "retrained": 0.851397074853957,
+  "extra_bytes": 0.0,
+  "delay_ms": 5
+ },
+ {
+  "defence": "Delay up to 100 ms",
+  "unprepared": 0.6593138719456807,
+  "retrained": 0.8372402564916585,
+  "extra_bytes": 0.0,
+  "delay_ms": 50
+ },
+ {
+  "defence": "10% fake packets",
+  "unprepared": 0.7559603075206401,
+  "retrained": 0.8192186676572871,
+  "extra_bytes": 0.10000000000000009,
+  "delay_ms": 0
+ },
+ {
+  "defence": "50% fake packets",
+  "unprepared": 0.41861642609673205,
+  "retrained": 0.7447641308469546,
+  "extra_bytes": 0.5,
+  "delay_ms": 0
+ },
+ {
+  "defence": "Pad to 1460, 50% fake, 100 ms",
+  "unprepared": 0.023267965268242256,
+  "retrained": 0.28568543100377314,
+  "extra_bytes": 2.504438676232467,
+  "delay_ms": 50
+ }
+]

@@ -33,6 +33,10 @@ def _frame(f: SynthFlow, up: bool, payload: int, flags: int) -> bytes:
         ip = struct.pack(
             "!BBHHHBBH4s4s", 0x45, 0, 20 + len(l4), 0, 0x4000, 64, f.proto, 0, src, dst
         )
+        total = sum(struct.unpack("!10H", ip))
+        total = (total & 0xFFFF) + (total >> 16)
+        total = (total & 0xFFFF) + (total >> 16)
+        ip = ip[:10] + struct.pack("!H", ~total & 0xFFFF) + ip[12:]  # receivers check this
         kind = 0x0800
     else:
         ip = struct.pack("!IHBB16s16s", 6 << 28, len(l4), f.proto, 64, src, dst)
@@ -63,12 +67,14 @@ def render(flows: list[SynthFlow]) -> list[tuple[int, bytes]]:
     return sorted(out, key=lambda x: x[0])
 
 
-def write_pcap(path: Path, frames: list[tuple[int, bytes]]) -> None:
+def write_pcap(path: Path, frames: list[tuple[int, bytes]], keep: int = 65535) -> None:
+    """Write frames, storing at most ``keep`` bytes of each, as ``tcpdump -s`` does."""
     with path.open("wb") as f:
-        f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
+        f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, keep, 1))
         for us, frame in frames:
-            f.write(struct.pack("<IIII", us // 1_000_000, us % 1_000_000, len(frame), len(frame)))
-            f.write(frame)
+            stored = frame[:keep]
+            f.write(struct.pack("<IIII", us // 1_000_000, us % 1_000_000, len(stored), len(frame)))
+            f.write(stored)
 
 
 def write_pcapng(path: Path, frames: list[tuple[int, bytes]], nanos: bool = True) -> None:

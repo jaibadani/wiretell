@@ -1,0 +1,68 @@
+.figure {
+  margin: 0;
+  padding: 1.1rem 1.25rem 1rem;
+  background: var(--sheet);
+}
+.svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.svg text {
+  fill: var(--soft);
+  font-size: 13px;
+}
+.grid {
+  stroke: #e3e9ef;
+}
+.limit {
+  stroke: var(--ink);
+  stroke-dasharray: 5 4;
+}
+.cross {
+  stroke: var(--soft);
+}
+.dot {
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.4rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  font-size: 0.98rem;
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  margin-right: 0.45rem;
+  vertical-align: 4px;
+}
+.legend strong {
+  margin-left: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+.where {
+  color: var(--soft);
+  margin-left: auto;
+}
+.figure details {
+  margin-top: 0.5rem;
+  font-size: 0.95rem;
+}
+.figure summary {
+  cursor: pointer;
+}
+.table {
+  margin-top: 0.6rem;
+}
+.table th,
+.table td {
+  padding: 0.25rem 1.25rem 0.25rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}

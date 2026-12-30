@@ -78,7 +78,8 @@ def reduce_day(csv: Path, week: int, cap: int, seed: int) -> pl.DataFrame:
             bytes_down=pl.col("BYTES_REV").cast(pl.UInt64),
             packets_up=pl.col("PACKETS").cast(pl.UInt32),
             packets_down=pl.col("PACKETS_REV").cast(pl.UInt32),
-            ipt=pl.col("ipt").cast(pl.List(pl.UInt16), strict=False),
+            # Same cap as the Rust flow state.
+            ipt=pl.col("ipt").list.eval(pl.element().clip(0, 65535)).cast(pl.List(pl.UInt16)),
             dir=pl.col("dir").cast(pl.List(pl.Int8)),
             size=pl.col("size").cast(pl.List(pl.UInt16)),
             leak_client=pl.col("SRC_IP").hash(seed=0),

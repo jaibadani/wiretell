@@ -1,0 +1,103 @@
+:root {
+  --page: #dfe6ec;
+  --sheet: #ffffff;
+  --tape: #fff4cc;
+  --ink: #1b2a41;
+  --soft: #4b5a70;
+  --rule: #b9c5d1;
+  --up: #1d5fd1;
+  --down: #c8372d;
+  --gutter: clamp(1rem, 4vw, 3rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 var(--font-body), sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-head), sans-serif;
+  font-weight: 700;
+  line-height: 1.1;
+  text-wrap: balance;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(2.25rem, 6vw, 4rem);
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+h3 {
+  font-size: 1.25rem;
+}
+p {
+  margin: 0;
+  max-width: 68ch;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--up);
+  outline-offset: 2px;
+}
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 2rem;
+  padding: 1.1rem var(--gutter);
+}
+.header a {
+  text-decoration: none;
+}
+.header a:hover {
+  text-decoration: underline;
+}
+.brand {
+  font: 700 1.5rem/1 var(--font-head), sans-serif;
+  margin-right: auto;
+}
+.main {
+  padding: clamp(1.5rem, 5vw, 3.5rem) var(--gutter) 5rem;
+  max-width: 84rem;
+  margin: 0 auto;
+}
+.footer {
+  padding: 1.5rem var(--gutter) 2.5rem;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+.scroll {
+  overflow-x: auto;
+}
+.soft {
+  color: var(--soft);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

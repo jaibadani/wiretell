@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none && pnpm install --frozen-lockfile",
+  "buildCommand": "export PATH=\"$HOME/.cargo/bin:$PATH\" && make -C .. web && pnpm build"
+}

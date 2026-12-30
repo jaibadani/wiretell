@@ -5,7 +5,9 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 pub mod flow;
+pub mod model;
 pub mod packet;
+pub mod wire;
 
 #[cfg(feature = "std")]
 pub mod capture;

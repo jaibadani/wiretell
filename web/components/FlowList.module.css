@@ -1,0 +1,62 @@
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.item {
+  background: var(--sheet);
+}
+.row {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 14rem;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  padding: 0 1rem 0 1.1rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  background: #f1f5f9;
+}
+.app,
+.end {
+  display: grid;
+  line-height: 1.3;
+  font-size: 0.98rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app strong {
+  font-size: 1.1rem;
+}
+.more {
+  margin-top: 1rem;
+  padding: 0.6rem 1.1rem;
+  border: 2px solid var(--ink);
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 860px) {
+  .row {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 0 0;
+  }
+  .app {
+    padding-left: 1rem;
+  }
+  .end {
+    padding-right: 1rem;
+    text-align: right;
+  }
+  .strip {
+    order: 3;
+    grid-column: 1 / -1;
+  }
+}
