@@ -38,6 +38,8 @@ export default function Page() {
     policy("As many as the confidence alarm, evenly spaced"),
     policy("Every 4 weeks"),
   ];
+  const tcp = kernel.throughput.slice(0, 2);
+  const udp = kernel.throughput.slice(2);
   const unseen = attacks.filter((a) => a.test === "unseen family");
   const seen = (family: string) =>
     attacks.find((a) => a.test === "shuffled" && a.family === family);
@@ -59,8 +61,8 @@ export default function Page() {
         <p>
           The same kind of model scores {score("random").toFixed(2)} when test flows are drawn at
           random, {score("later weeks").toFixed(2)} on the following weeks and{" "}
-          {score("end of year").toFixed(2)} eight months later. Everything below uses the harder
-          test.
+          {score("end of year").toFixed(2)} eight months later. The app scores below use
+          later weeks.
         </p>
         <Bars
           label="LightGBM trained on 90,000 flows, with 95% intervals"
@@ -81,7 +83,7 @@ export default function Page() {
           {few.find((m) => m.model === "Transformer")!.test.toFixed(2)} to{" "}
           {few.find((m) => m.model === "Transformer, pretrained")!.test.toFixed(2)}, but trees
           still reach {few.find((m) => m.model === "LightGBM")!.test.toFixed(2)}. The networks were
-          small and trained for a few minutes on a CPU, so this says what wins on a small budget
+          small and trained for under 20 minutes on a CPU, so this says what wins on a small budget
           and not what is possible.
         </p>
         <div className="scroll">
@@ -122,13 +124,15 @@ export default function Page() {
           {final.teacher.test.toFixed(3)}, and runs inside Linux in{" "}
           {kernel.classify_kernel_us.toFixed(1)} microseconds. On{" "}
           {kernel.identical_flows.toLocaleString("en")} recorded flows the kernel, the server
-          program and Python gave the same answer every time.
+          program and Python gave the same answer every time. Watching a link costs{" "}
+          {pct(1 - tcp[1]!.gbps / tcp[0]!.gbps)} of its speed for one large stream, and about{" "}
+          {pct(1 - udp[1]!.gbps / udp[0]!.gbps)} for a flood of the smallest packets.
         </p>
         <Bars
           label={`Gigabits per second over a virtual cable, ${kernel.rounds} runs each way`}
-          max={Math.max(...kernel.throughput.map((t) => t.gbps)) * 1.02}
+          max={Math.max(...tcp.map((t) => t.gbps)) * 1.02}
           format={(v) => v.toFixed(1)}
-          bars={kernel.throughput.map((t) => ({ name: t.name, value: t.gbps }))}
+          bars={tcp.map((t) => ({ name: t.name, value: t.gbps }))}
         />
       </section>
 
@@ -151,8 +155,7 @@ export default function Page() {
         <p>
           Ten apps were kept out of training. The shipped model calls{" "}
           {pct(final.unknown.unknown_flagged)} of their connections unknown, and wrongly does so for{" "}
-          {pct(1 - final.unknown.known_kept)} of connections from apps it knows. Apps that resemble a
-          known one slip through most.
+          {pct(1 - final.unknown.known_kept)} of connections from apps it knows.
         </p>
         <Bars
           label="Share of connections flagged as unknown, for apps the model never saw"
@@ -167,13 +170,13 @@ export default function Page() {
         <h2>Models go stale, and the model itself is the better alarm</h2>
         <p>
           This replays the year week by week. A model that is never retrained averages{" "}
-          {mean(never.f1).toFixed(2)}. Retraining every four weeks keeps it at{" "}
-          {mean(monthly.f1).toFixed(2)}, but somebody has to label {monthly.asked.length} weeks of
+          {mean(never.f1).toFixed(3)}. Retraining every four weeks keeps it at{" "}
+          {mean(monthly.f1).toFixed(3)}, but somebody has to label {monthly.asked.length} weeks of
           traffic.
         </p>
         <p>
           Two alarms try to save that work, using no labels until they go off. Watching the traffic
-          for a shift barely helps ({mean(shifted.f1).toFixed(2)} with {shifted.asked.length}{" "}
+          for a shift barely helps ({mean(shifted.f1).toFixed(3)} with {shifted.asked.length}{" "}
           weeks labelled), because it goes off long after the score has dropped. Watching how sure
           the model is reaches {mean(unsure.f1).toFixed(3)} with {unsure.asked.length} weeks. Evenly
           spaced retraining gets {mean(spaced.f1).toFixed(3)} from the same number, so the alarm&apos;s
@@ -240,7 +243,7 @@ export default function Page() {
                 <th>Attack family</th>
                 <th>Shuffled test</th>
                 <th>Never seen in training</th>
-                <th>False alarms on that day</th>
+                <th>False alarms on those days</th>
                 <th>Trained on normal traffic only</th>
               </tr>
             </thead>
@@ -248,10 +251,10 @@ export default function Page() {
               {unseen.map((a) => (
                 <tr key={a.family}>
                   <td>{a.family}</td>
-                  <td>{seen(a.family) ? pct(seen(a.family)!.found) : "Too few"}</td>
-                  <td>{pct(a.found)}</td>
+                  <td>{seen(a.family) ? pct(seen(a.family)!.found, 1) : "Too few"}</td>
+                  <td>{pct(a.found, 1)}</td>
                   <td>{pct(a.false_alarms, 2)}</td>
-                  <td>{lone(a.family) ? pct(lone(a.family)!.found) : ""}</td>
+                  <td>{lone(a.family) ? pct(lone(a.family)!.found, 1) : ""}</td>
                 </tr>
               ))}
             </tbody>
