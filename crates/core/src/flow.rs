@@ -62,69 +62,122 @@ impl FlowState {
     }
 }
 
-/// Features the model may use. Everything is an integer so the kernel can compute it.
+/// Features the model uses. Everything is an integer so the kernel can compute it.
 ///
-/// Layout: signed sizes (positive is client to server), then gaps, then eight running totals.
+/// Packets are counted from the server's first answer, so a longer greeting from the client does
+/// not shift everything else. In order: the server's packets, the client's packets after that
+/// answer, signed bytes per turn (all that one side sends before the other speaks), gaps, packets
+/// per size bin for each side, the greeting's packets and bytes, the wait for the first answer, and
+/// eight totals.
+pub const N_DOWN: usize = 14;
+pub const N_UP: usize = 10;
+pub const N_TURNS: usize = 10;
+pub const N_GAPS: usize = 10;
+pub const N_BINS: usize = 5;
 pub const N_TOTALS: usize = 8;
-pub const N_FEATURES: usize = 2 * MAX_PACKETS + N_TOTALS;
 
-pub const TOTAL_NAMES: [&str; N_TOTALS] = [
-    "packets",
-    "packets_up",
-    "bytes_up",
-    "bytes_down",
-    "max_up",
-    "max_down",
-    "turns",
-    "elapsed_ms",
-];
+const UP: usize = N_DOWN;
+const TURNS: usize = UP + N_UP;
+const GAPS: usize = TURNS + N_TURNS;
+const DOWN_BINS: usize = GAPS + N_GAPS;
+const UP_BINS: usize = DOWN_BINS + N_BINS;
+const HELLO: usize = UP_BINS + N_BINS;
+const TOTALS: usize = HELLO + 3;
+pub const N_FEATURES: usize = TOTALS + N_TOTALS;
 
 /// Compute features from the first `prefix` packets only, so early decisions never peek ahead.
+///
+/// The counters live in `out` rather than in local variables. In the kernel `out` is a map value,
+/// whose contents the verifier does not track, so paths through the loop merge again instead of
+/// multiplying.
 #[inline(always)]
 pub fn features(s: &FlowState, prefix: usize, out: &mut [i32; N_FEATURES]) {
-    let (mut up_n, mut up_b, mut down_b, mut up_max, mut down_max, mut turns, mut ms) =
-        (0i32, 0i32, 0i32, 0i32, 0i32, 0i32, 0i32);
-    let mut n = 0i32;
-    let mut prev = false;
+    const PACKETS: usize = TOTALS;
+    const PACKETS_UP: usize = TOTALS + 1;
+    const BYTES_UP: usize = TOTALS + 2;
+    const BYTES_DOWN: usize = TOTALS + 3;
+    const MAX_UP: usize = TOTALS + 4;
+    const MAX_DOWN: usize = TOTALS + 5;
+    const CHANGES: usize = TOTALS + 6;
+    const ELAPSED: usize = TOTALS + 7;
+
     let mut i = 0;
-    while i < MAX_PACKETS {
-        let live = i < prefix && i < s.len as usize;
-        let (mut signed, mut gap) = (0, 0);
-        if live {
-            let size = s.size[i] as i32;
-            gap = s.gap_ms[i] as i32;
-            let up = (s.up >> i) & 1 == 1;
-            if up {
-                signed = size;
-                up_n += 1;
-                up_b += size;
-                if size > up_max {
-                    up_max = size;
-                }
-            } else {
-                signed = -size;
-                down_b += size;
-                if size > down_max {
-                    down_max = size;
-                }
-            }
-            if i > 0 && up != prev {
-                turns += 1;
-            }
-            prev = up;
-            ms += gap;
-            n += 1;
-        }
-        out[i] = signed;
-        out[MAX_PACKETS + i] = gap;
+    while i < N_FEATURES {
+        // Volatile, or the compiler turns this into a call the kernel does not have.
+        // SAFETY: `i` is in bounds.
+        unsafe { core::ptr::write_volatile(&mut out[i], 0) };
         i += 1;
     }
-    let totals = [n, up_n, up_b, down_b, up_max, down_max, turns, ms];
-    let mut t = 0;
-    while t < N_TOTALS {
-        out[2 * MAX_PACKETS + t] = totals[t];
-        t += 1;
+    let mut i = 0;
+    while i < MAX_PACKETS && i < prefix && i < s.len as usize {
+        let size = s.size[i] as i32;
+        let gap = s.gap_ms[i] as i32;
+        let up = (s.up >> i) & 1 == 1;
+        if i < N_GAPS {
+            out[GAPS + i] = gap;
+        }
+        if i > 0 && up != ((s.up >> (i - 1)) & 1 == 1) {
+            out[CHANGES] += 1;
+        }
+        let turn = out[CHANGES] as usize;
+        if turn < N_TURNS {
+            out[TURNS + turn] += if up { size } else { -size };
+        }
+        out[PACKETS] += 1;
+        out[ELAPSED] += gap;
+        // Packets the server has sent so far.
+        let answers = out[PACKETS] - 1 - out[PACKETS_UP];
+        if up {
+            if answers == 0 {
+                out[HELLO] += 1;
+                out[HELLO + 1] += size;
+            } else {
+                let nth = (out[PACKETS_UP] - out[HELLO]) as usize;
+                if nth < N_UP {
+                    out[UP + nth] = size;
+                }
+                count(out, UP_BINS, size);
+            }
+            out[PACKETS_UP] += 1;
+            out[BYTES_UP] += size;
+            if size > out[MAX_UP] {
+                out[MAX_UP] = size;
+            }
+        } else {
+            if answers == 0 {
+                out[HELLO + 2] = gap;
+            }
+            let nth = answers as usize;
+            if nth < N_DOWN {
+                out[nth] = size;
+            }
+            count(out, DOWN_BINS, size);
+            out[BYTES_DOWN] += size;
+            if size > out[MAX_DOWN] {
+                out[MAX_DOWN] = size;
+            }
+        }
+        i += 1;
     }
+}
+
+/// Count a packet in one of five size bins. Packets of 1200 bytes and more are left out.
+#[inline(always)]
+fn count(out: &mut [i32; N_FEATURES], base: usize, size: i32) {
+    let bin = if size < 50 {
+        0
+    } else if size < 100 {
+        1
+    } else if size < 200 {
+        2
+    } else if size < 600 {
+        3
+    } else if size < 1200 {
+        4
+    } else {
+        return;
+    };
+    out[base + bin] += 1;
 }
 
 #[cfg(test)]
@@ -159,7 +212,23 @@ mod tests {
         features(&long, 2, &mut a);
         features(&short, MAX_PACKETS, &mut b);
         assert_eq!(a, b);
-        assert_eq!(&a[..3], &[517, -1460, 0]);
-        assert_eq!(&a[60..], &[2, 1, 517, 1460, 517, 1460, 1, 12]);
+        assert_eq!(&a[..2], &[1460, 0]);
+        assert_eq!(&a[TURNS..TURNS + 3], &[517, -1460, 0]);
+        assert_eq!(&a[HELLO..], &[1, 517, 12, 2, 1, 517, 1460, 517, 1460, 1, 12]);
+    }
+
+    #[test]
+    fn a_longer_greeting_does_not_shift_what_follows() {
+        let old = FlowState::from_parts(&[517, 1460, 80], &[0, 12, 1], &[true, false, true]);
+        let new = FlowState::from_parts(
+            &[1448, 320, 1460, 80],
+            &[0, 0, 12, 1],
+            &[true, true, false, true],
+        );
+        let (mut a, mut b) = ([0; N_FEATURES], [0; N_FEATURES]);
+        features(&old, MAX_PACKETS, &mut a);
+        features(&new, MAX_PACKETS, &mut b);
+        assert_eq!(a[..TURNS], b[..TURNS]);
+        assert_eq!(b[TURNS..TURNS + 4], [1768, -1460, 80, 0]);
     }
 }

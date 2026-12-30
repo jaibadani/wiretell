@@ -1,6 +1,6 @@
 import numpy as np
 
-from wiretell_ml.features import NAMES, features
+from wiretell_ml.features import SHIPPED_NAMES, features
 
 
 def test_matches_the_worked_example_in_the_rust_tests():
@@ -8,9 +8,10 @@ def test_matches_the_worked_example_in_the_rust_tests():
     gap = np.zeros((1, 30), np.uint16)
     signed[0, :3], gap[0, :3] = [517, -1460, -900], [0, 12, 1]
     x = features(signed, gap, np.array([3]), prefix=2)[0]
-    assert len(x) == len(NAMES) == 68
-    assert x[:3].tolist() == [517, -1460, 0]
-    assert x[60:].tolist() == [2, 1, 517, 1460, 517, 1460, 1, 12]
+    assert len(x) == len(SHIPPED_NAMES)
+    assert x[:2].tolist() == [1460, 0]
+    assert x[24:27].tolist() == [517, -1460, 0]
+    assert x[-11:].tolist() == [1, 517, 12, 2, 1, 517, 1460, 517, 1460, 1, 12]
 
 
 def test_rust_and_python_features_are_identical(wiretell, tmp_path):

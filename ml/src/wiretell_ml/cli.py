@@ -16,6 +16,9 @@ def main() -> None:
     c.add_argument("--workers", type=int, default=6)
     c.add_argument("--weeks", type=lambda s: {int(x) for x in s.split(",")}, default=None)
 
+    c = sub.add_parser("quic", help="download and sample CESNET-QUICEXT-25")
+    c.add_argument("--out", type=Path, default=Path("../data/quic"))
+
     c = sub.add_parser("audit", help="measure how much careless test sets inflate the score")
     c.add_argument("--out", type=Path, default=Path("../results"))
 
@@ -37,6 +40,10 @@ def main() -> None:
         from .cesnet import build
 
         build(a.out, a.cap, a.workers, a.weeks)
+    elif a.cmd == "quic":
+        from .quic import build
+
+        build(a.out)
     elif a.cmd == "audit":
         import json
 
