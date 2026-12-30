@@ -5,7 +5,7 @@ attaches one to both directions of a network interface. It tracks every connecti
 runs the model and reports one answer per connection, without copying packets to a normal program.
 
 ```
-packet → tracking stage → (3rd, 5th, 10th or 30th packet, or the connection closes) → model stage
+packet → tracking stage → (6th, 10th, 16th or 30th packet, or the connection closes) → model stage
               │                                                                           │
         table of 65,536 connections                                         ring buffer → agent
 ```
@@ -19,9 +19,12 @@ packet → tracking stage → (3rd, 5th, 10th or 30th packet, or the connection 
 - **Two programs joined by a tail call.** The kernel checks every possible path before it accepts a
   program and gives up after a million steps. Tracking and inference together went over that limit.
   Split in two, each is checked separately.
-- **Running totals go through a map.** With the vote count held in registers, each of 32
+- **Running totals go through a map.** With the vote count held in registers, each of 64
   comparisons doubled the paths to check. The verifier does not follow values stored in a map, so
   the paths merge again and the count falls to tens of thousands.
+- **Indexes are masked in a way the compiler cannot remove.** The verifier only allows a table write
+  when it can see that the index is small. The compiler knew that it always was and dropped the check,
+  so the index is read back through volatile memory first.
 - **The agent handles silence.** eBPF runs only when a packet arrives, so it cannot notice that a
   connection went quiet. Every two seconds the agent collects those and answers them itself.
 - **Blocking is optional and off.** `--block <app>` drops the rest of a connection once it has been
