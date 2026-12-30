@@ -9,6 +9,7 @@ __pycache__/
 *.pcap
 *.pcapng
 !fixtures/**
+!/web/public/sample.pcap
 .env*
 .pytest_cache/
 .ruff_cache/
@@ -18,3 +19,8 @@ mlruns/
 *.tsbuildinfo
 next-env.d.ts
 /own/
+
+# Written by `make web`
+/web/public/apps.wtm.gz
+/web/public/wiretell.wasm
+/web/lib/data/

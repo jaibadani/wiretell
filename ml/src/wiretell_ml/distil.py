@@ -10,17 +10,19 @@ from sklearn.ensemble import RandomForestRegressor
 
 from .features import NAMES
 
-MAX_CLASSES, MAX_TREES, MAX_DEPTH = 32, 48, 16  # keep equal to crates/core/src/model.rs
+MAX_CLASSES, MAX_TREES, MAX_DEPTH = 32, 24, 28  # keep equal to crates/core/src/model.rs
 LEAF = 0xFFFF
 
 
 class Student:
     """A forest whose leaves vote with a whole probability vector, copied from a teacher."""
 
-    def __init__(self, trees: int = 24, leaves: int = 6000, smallest: int = 3, seed: int = 0):
+    def __init__(
+        self, trees: int = MAX_TREES, leaves: int = 6000, smallest: int = 3, seed: int = 0
+    ):
         assert trees <= MAX_TREES
         self.model = RandomForestRegressor(
-            trees, max_depth=MAX_DEPTH, max_leaf_nodes=leaves, max_features=0.4,
+            trees, max_depth=MAX_DEPTH, max_leaf_nodes=leaves, max_features=0.3,
             min_samples_leaf=smallest, n_jobs=4, random_state=seed,
         )  # fmt: skip
 

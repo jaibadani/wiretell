@@ -147,8 +147,9 @@ def run(results: Path, models: Path) -> None:
     if out["teacher"]["validation"] < 0.8:
         raise SystemExit("the teacher is worse than the plain model, so nothing was exported")
 
-    # The largest student that keeps the file small enough for a web page.
-    shapes = [(24, 6000), (48, 3500), (48, 6000)]
+    # The file is also downloaded by a web page, so take the smallest student that is close to the
+    # best one.
+    shapes = [(24, 2000), (24, 4000), (24, 6000), (24, 8000)]
     tried = []
     for trees, leaves in shapes:
         s = Student(trees, leaves).fit(x, soft)
@@ -156,7 +157,8 @@ def run(results: Path, models: Path) -> None:
         tried.append((f1, trees, leaves, s))
         print(f"student {trees} trees, {leaves} leaves: validation {f1:.3f}", flush=True)
     out["students"] = [{"trees": a, "leaves": b, "validation": f} for f, a, b, _ in tried]
-    best = max(tried, key=lambda v: v[0])
+    top = max(f for f, *_ in tried)
+    best = next(t for t in tried if t[0] >= top - 0.005)
     out["chosen_student"] = {"trees": best[1], "leaves": best[2]}
     d = Decider(best[3])
 

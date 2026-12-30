@@ -7,9 +7,9 @@ use crate::flow::N_FEATURES;
 
 /// Largest number of apps a model can hold. Sized for the kernel's 512-byte stack.
 pub const MAX_CLASSES: usize = 32;
-pub const MAX_TREES: usize = 48;
+pub const MAX_TREES: usize = 24;
 /// No tree is deeper than this, which gives the eBPF verifier a fixed bound.
-pub const MAX_DEPTH: usize = 16;
+pub const MAX_DEPTH: usize = 28;
 
 /// Keeps a damaged model file from asking for gigabytes.
 pub const MAX_NODES: u32 = 1 << 20;

@@ -44,11 +44,19 @@ async function get(path: string) {
   return answer.arrayBuffer();
 }
 
+/** Some hosts unpack .gz files on the way, so look at the first bytes instead of trusting the name. */
+async function unpack(file: ArrayBuffer) {
+  const start = new Uint8Array(file, 0, 2);
+  if (start[0] !== 0x1f || start[1] !== 0x8b) return new Uint8Array(file);
+  const plain = new Blob([file]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(plain).arrayBuffer());
+}
+
 function load() {
-  loading ??= Promise.all([get("/wiretell.wasm"), get("/apps.wtm")])
+  loading ??= Promise.all([get("/wiretell.wasm"), get("/apps.wtm.gz")])
     .then(async ([wasm, model]): Promise<[Exports, Uint8Array]> => {
       const { instance } = await WebAssembly.instantiate(wasm);
-      return [instance.exports as Exports, new Uint8Array(model)];
+      return [instance.exports as Exports, await unpack(model)];
     })
     .catch((e) => {
       loading = undefined;

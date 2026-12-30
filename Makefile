@@ -23,4 +23,5 @@ ebpf:
 web:
 	cargo build -p wiretell-web --target wasm32-unknown-unknown --profile wasm
 	cp target/wasm32-unknown-unknown/wasm/wiretell_web.wasm web/public/wiretell.wasm
-	cp models/apps.wtm web/public/
+	gzip -9nc models/apps.wtm > web/public/apps.wtm.gz
+	mkdir -p web/lib/data && cp results/*.json web/lib/data/
