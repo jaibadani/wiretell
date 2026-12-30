@@ -1,0 +1,23 @@
+[package]
+name = "wiretell-ebpf"
+description = "Kernel programs that track flows and classify them in place"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR GPL-2.0"
+
+[dependencies]
+aya-ebpf = "0.3"
+wiretell-core = { path = "../core", default-features = false }
+
+[[bin]]
+name = "wiretell-ebpf"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+panic = "abort"
+debug = 1
+
+[workspace]

@@ -1,4 +1,4 @@
-.PHONY: check test lint data
+.PHONY: check test lint data ebpf
 
 check: lint test
 
@@ -14,3 +14,7 @@ test:
 
 data:
 	cd ml && uv run wiretell-ml cesnet --out ../data/cesnet
+
+# Needs nightly Rust and bpf-linker, see docs/05-kernel.md
+ebpf:
+	cd crates/ebpf && cargo build --release
