@@ -35,3 +35,23 @@ jobs:
         working-directory: ml
       - run: uv run pytest -q
         working-directory: ml
+
+  # Builds the eBPF program, loads it into the runner's kernel and sends real packets through it.
+  kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: rustup show
+      - name: Install bpf-linker
+        run: |
+          curl -fsSL https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst \
+            | tar --zstd -x -C ~/.cargo/bin
+      - run: rustup show
+        working-directory: crates/ebpf
+      - run: make ebpf
+      - run: cargo build
+      - run: uv sync --locked
+        working-directory: ml
+      - run: sudo env "PATH=$PATH" "HOME=$HOME" .venv/bin/pytest -q -rs tests/test_kernel.py
+        working-directory: ml
