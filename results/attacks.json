@@ -1,0 +1,232 @@
+[
+ {
+  "test": "shuffled",
+  "family": "Botnet",
+  "found": 1.0,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.9999946432086824,
+  "average_precision": 0.9974428556501582,
+  "attacks": 239,
+  "normal": 149968
+ },
+ {
+  "test": "shuffled",
+  "family": "Denial of service",
+  "found": 1.0,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.9999999915988099,
+  "average_precision": 0.9999999755651989,
+  "attacks": 51591,
+  "normal": 149968
+ },
+ {
+  "test": "shuffled",
+  "family": "Distributed DoS",
+  "found": 1.0,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.9999999997674354,
+  "average_precision": 0.9999999987836207,
+  "attacks": 28672,
+  "normal": 149968
+ },
+ {
+  "test": "shuffled",
+  "family": "Infiltration",
+  "found": 1.0,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.9999688822504357,
+  "average_precision": 0.7089260079570158,
+  "attacks": 9,
+  "normal": 149968
+ },
+ {
+  "test": "shuffled",
+  "family": "Password guessing",
+  "found": 0.999498997995992,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.9999979755200148,
+  "average_precision": 0.9998796348006503,
+  "attacks": 1996,
+  "normal": 149968
+ },
+ {
+  "test": "shuffled",
+  "family": "Port scan",
+  "found": 0.9999855334538879,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.999998941739277,
+  "average_precision": 0.9999979835914123,
+  "attacks": 69125,
+  "normal": 149968
+ },
+ {
+  "test": "shuffled",
+  "family": "Web attack",
+  "found": 1.0,
+  "false_alarms": 0.0009402005761229062,
+  "auc": 0.9999464330168213,
+  "average_precision": 0.9265707852562246,
+  "attacks": 30,
+  "normal": 149968
+ },
+ {
+  "test": "unseen family",
+  "family": "Botnet",
+  "found": 0.5081521739130435,
+  "false_alarms": 0.00275,
+  "auc": 0.9922673233695654,
+  "average_precision": 0.40856241306419233,
+  "attacks": 736,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Botnet",
+  "found": 0.0,
+  "false_alarms": 0.00077,
+  "auc": 0.895481222826087,
+  "average_precision": 0.03140655043357231,
+  "attacks": 736,
+  "normal": 100000
+ },
+ {
+  "test": "unseen family",
+  "family": "Denial of service",
+  "found": 0.45634314879336263,
+  "false_alarms": 0.00144,
+  "auc": 0.9973487290979643,
+  "average_precision": 0.9970745643340369,
+  "attacks": 171634,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Denial of service",
+  "found": 0.0032860622021277834,
+  "false_alarms": 0.00082,
+  "auc": 0.9510312741647925,
+  "average_precision": 0.9308064486150949,
+  "attacks": 171634,
+  "normal": 100000
+ },
+ {
+  "test": "unseen family",
+  "family": "Distributed DoS",
+  "found": 1.0,
+  "false_alarms": 0.00384,
+  "auc": 0.99998202598167,
+  "average_precision": 0.9999497693284998,
+  "attacks": 95144,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Distributed DoS",
+  "found": 0.0,
+  "false_alarms": 0.00077,
+  "auc": 0.954454447784411,
+  "average_precision": 0.8672843778024729,
+  "attacks": 95144,
+  "normal": 100000
+ },
+ {
+  "test": "unseen family",
+  "family": "Heartbleed",
+  "found": 1.0,
+  "false_alarms": 0.00161,
+  "auc": 0.9994481818181817,
+  "average_precision": 0.11486891573932193,
+  "attacks": 11,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Heartbleed",
+  "found": 0.0,
+  "false_alarms": 0.00082,
+  "auc": 0.9889009090909091,
+  "average_precision": 0.0056488201559869765,
+  "attacks": 11,
+  "normal": 100000
+ },
+ {
+  "test": "unseen family",
+  "family": "Infiltration",
+  "found": 0.19444444444444445,
+  "false_alarms": 0.00522,
+  "auc": 0.9729447222222222,
+  "average_precision": 0.014673515188883343,
+  "attacks": 36,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Infiltration",
+  "found": 0.3055555555555556,
+  "false_alarms": 0.0007,
+  "auc": 0.9888563888888888,
+  "average_precision": 0.08791306797211602,
+  "attacks": 36,
+  "normal": 100000
+ },
+ {
+  "test": "unseen family",
+  "family": "Password guessing",
+  "found": 0.572912159238425,
+  "false_alarms": 0.00218,
+  "auc": 0.9675278479734603,
+  "average_precision": 0.7272291188377696,
+  "attacks": 6933,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Password guessing",
+  "found": 0.0,
+  "false_alarms": 0.00121,
+  "auc": 0.9437280325977211,
+  "average_precision": 0.39342217300095705,
+  "attacks": 6933,
+  "normal": 100000
+ },
+ {
+  "test": "unseen family",
+  "family": "Port scan",
+  "found": 0.0015465726304297912,
+  "false_alarms": 0.0022,
+  "auc": 0.9432471146239922,
+  "average_precision": 0.938811963835619,
+  "attacks": 230833,
+  "normal": 200000
+ },
+ {
+  "test": "normal only",
+  "family": "Port scan",
+  "found": 0.0010570412376046752,
+  "false_alarms": 0.000735,
+  "auc": 0.9946331443511109,
+  "average_precision": 0.9875633811235504,
+  "attacks": 230833,
+  "normal": 200000
+ },
+ {
+  "test": "unseen family",
+  "family": "Web attack",
+  "found": 0.057692307692307696,
+  "false_alarms": 0.00816,
+  "auc": 0.9826701923076924,
+  "average_precision": 0.03386046233131773,
+  "attacks": 104,
+  "normal": 100000
+ },
+ {
+  "test": "normal only",
+  "family": "Web attack",
+  "found": 0.0,
+  "false_alarms": 0.0007,
+  "auc": 0.9087068269230769,
+  "average_precision": 0.006011301254273217,
+  "attacks": 104,
+  "normal": 100000
+ }
+]
