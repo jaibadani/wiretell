@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from .apps import KNOWN
-from .audit import TEST_WEEKS, TRAIN_WEEKS, K, fit_lgbm
+from .audit import STABLE, TEST_WEEKS, TRAIN_WEEKS, K, fit_lgbm
 from .data import Flows, load
 from .features import MAX_PACKETS
 from .metrics import macro_f1
@@ -69,7 +69,7 @@ def bytes_of(f: Flows) -> float:
 def run(out: Path) -> None:
     train = load(TRAIN_WEEKS, KNOWN, per_app=200)
     test = load(TEST_WEEKS, KNOWN, per_app=200)
-    base = fit_lgbm(train.x(), train.label, 80)
+    base = fit_lgbm(train.x(), train.label, 80, **STABLE)
     rng = np.random.default_rng(0)
     options = [
         ("None", 0, lambda f: f),
@@ -88,7 +88,7 @@ def run(out: Path) -> None:
         else:
             adapted = macro_f1(
                 test.label,
-                fit_lgbm(change(train).x(), train.label, 80).predict(after.x()).argmax(1),
+                fit_lgbm(change(train).x(), train.label, 80, **STABLE).predict(after.x()).argmax(1),
                 K,
             )
         extra = bytes_of(after) / bytes_of(test) - 1

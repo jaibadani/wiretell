@@ -28,13 +28,25 @@ FAR_WEEKS = range(44, 53)
 N_TRAIN, N_TEST = 90_000, 30_000
 
 
-def fit_lgbm(x: np.ndarray, y: np.ndarray, rounds: int = 100, weight=None, **extra) -> lgb.Booster:
+# Multiclass boosting can blow up after dozens of good rounds: one leaf with almost no curvature gets
+# a huge value and every later tree chases it. Capping each step prevents that.
+STABLE = {"max_delta_step": 1.0, "min_sum_hessian_in_leaf": 0.1}
+
+
+def fit_lgbm(
+    x: np.ndarray, y: np.ndarray, rounds: int = 100, weight=None, valid=None, **extra
+) -> lgb.Booster:
+    """``valid`` is an optional ``(x, y)``. With it, training keeps only the best rounds."""
     params = {
         "objective": "multiclass", "num_class": K, "learning_rate": 0.15, "num_leaves": 63,
         "min_data_in_leaf": 40, "feature_fraction": 0.5, "bagging_fraction": 0.8,
         "bagging_freq": 1, "max_bin": 127, "verbose": -1, "seed": 0, "num_threads": 4,
     } | extra  # fmt: skip
-    return lgb.train(params, lgb.Dataset(x, y, weight), rounds)
+    data = lgb.Dataset(x, y, weight)
+    if valid is None:
+        return lgb.train(params, data, rounds)
+    stop = lgb.early_stopping(20, verbose=False)
+    return lgb.train(params, data, rounds, valid_sets=data.create_valid(*valid), callbacks=[stop])
 
 
 def lgbm(x, y, xt) -> np.ndarray:

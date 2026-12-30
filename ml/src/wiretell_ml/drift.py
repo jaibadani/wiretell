@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from .apps import KNOWN
-from .audit import K, fit_lgbm
+from .audit import STABLE, K, fit_lgbm
 from .data import Flows, load
 from .features import NAMES
 from .metrics import macro_f1
@@ -60,7 +60,7 @@ class Replay:
             y.append(self.weeks[week].label[keep])
             w.append(np.full(keep.sum(), FRESH if week == weeks[-1] and week in held else 1.0))
         x, y = np.concatenate(x), np.concatenate(y)
-        model = fit_lgbm(x, y, 60, learning_rate=0.2, weight=np.concatenate(w))
+        model = fit_lgbm(x, y, 60, np.concatenate(w), learning_rate=0.2, **STABLE)
         return model, Reference.of(x, model)
 
     def limit(self) -> float:

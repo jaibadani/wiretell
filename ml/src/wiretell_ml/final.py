@@ -15,7 +15,7 @@ from sklearn.metrics import roc_auc_score
 
 from . import keep
 from .apps import KNOWN, UNKNOWN
-from .audit import FAR_WEEKS, GAP_WEEKS, TEST_WEEKS, TRAIN_WEEKS, K, fit_lgbm
+from .audit import FAR_WEEKS, GAP_WEEKS, STABLE, TEST_WEEKS, TRAIN_WEEKS, K, fit_lgbm
 from .data import Flows, load
 from .distil import Student
 from .features import MAX_PACKETS, NAMES
@@ -130,7 +130,7 @@ def run(results: Path, models: Path) -> None:
     if (RUNS / "teacher.txt").exists():  # delete it to train again
         teacher = lgb.Booster(model_file=str(RUNS / "teacher.txt"))
     else:
-        teacher = fit_lgbm(x, y, 200)
+        teacher = fit_lgbm(x, y, 250, valid=(val.x(), val.label), **STABLE)
         keep.store("teacher.txt", teacher.save_model)
     soft = teacher.predict(x)
     pv, pt, po = (teacher.predict(f.x()) for f in (val, test, odd))
@@ -143,7 +143,9 @@ def run(results: Path, models: Path) -> None:
         "calibration_error": [calibration_error(pt.max(1), right),
                               calibration_error(calm.max(1), right)],
     }  # fmt: skip
-    print("teacher", out["teacher"], flush=True)
+    print("teacher", teacher.num_trees() // K, "rounds", out["teacher"], flush=True)
+    if out["teacher"]["validation"] < 0.8:
+        raise SystemExit("the teacher is worse than the plain model, so nothing was exported")
 
     # The largest student that keeps the file small enough for a web page.
     shapes = [(24, 6000), (48, 3500), (48, 6000)]
