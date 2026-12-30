@@ -53,6 +53,14 @@ def test_a_bad_line_is_refused_but_earlier_ones_are_kept(client):
     assert len(client.get("/flows").json()) == 1
 
 
+def test_falling_confidence_shows_in_health(client):
+    client.post("/ingest", content=line(confidence=0.4) * 1000)
+    health = client.get("/health").json()
+    assert health["recent_confidence"] == pytest.approx(0.4)
+    assert health["recent_confidence"] < health["confidence_limit"]
+    assert "wiretell_recent_confidence 0.4" in client.get("/metrics").text
+
+
 def test_an_empty_database_has_no_health_numbers(client):
     health = client.get("/health").json()
     assert health["flows"] == 0 and health["confidence"] is None and health["drift"] is None

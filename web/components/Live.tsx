@@ -23,7 +23,11 @@ type Seen = {
   blocked: boolean;
 };
 
-type Health = { drift: number | null; drift_limit: number | null };
+type Health = {
+  drift: number | null;
+  recent_confidence: number | null;
+  confidence_limit: number | null;
+};
 
 /** Connections as they are decided: from the collector if there is one, else the sample on repeat. */
 export function Live() {
@@ -105,8 +109,8 @@ export function Live() {
     seen.length ? seen.reduce((t, s) => t + pick(s), 0) / seen.length : undefined;
   const unknown = mean((s) => (s.app ? 0 : 1));
   const packets = mean((s) => s.packets);
-  const drifting =
-    health?.drift != null && health.drift_limit != null && health.drift > health.drift_limit;
+  const sure = health?.recent_confidence ?? undefined;
+  const stale = sure !== undefined && sure < (health?.confidence_limit ?? 0);
 
   return (
     <>
@@ -140,13 +144,19 @@ export function Live() {
           <dd>{unknown === undefined ? "–" : `${Math.round(unknown * 100)}%`}</dd>
         </div>
         {API && (
-          <div>
-            <dt>Drift from training data</dt>
-            <dd>
-              {health?.drift == null ? "–" : health.drift.toFixed(3)}
-              {drifting && <span className={styles.warn}>⚠ Time to retrain</span>}
-            </dd>
-          </div>
+          <>
+            <div>
+              <dt>Average confidence</dt>
+              <dd>
+                {sure === undefined ? "–" : `${Math.round(sure * 100)}%`}
+                {stale && <span className={styles.warn}>⚠ Time to retrain</span>}
+              </dd>
+            </div>
+            <div>
+              <dt>Shift from training data</dt>
+              <dd>{health?.drift?.toFixed(3) ?? "–"}</dd>
+            </div>
+          </>
         )}
       </dl>
 

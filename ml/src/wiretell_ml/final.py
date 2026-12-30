@@ -234,9 +234,14 @@ def run(results: Path, models: Path) -> None:
 
     # The live drift monitor sees far fewer flows than a week holds, so its limit is set for that.
     ref = Reference.of(train.x(), teacher)
-    draws = [ref.score(val[rng.permutation(len(val))[:LIVE_WINDOW]].x()) for _ in range(200)]
+    label, share, _ = d.decide(val, sv)
+    sure = np.interp(share, np.arange(101) * 10, table) / 1000
+    picks = [rng.permutation(len(val))[:LIVE_WINDOW] for _ in range(200)]
+    draws = [ref.score(val[i].x()) for i in picks]
+    calm = [sure[i].mean() for i in picks]
     (models / "reference.json").write_text(json.dumps({
         "limit": float(np.mean(draws) + 3 * np.std(draws)),
+        "confidence_limit": float(np.mean(calm) - 3 * np.std(calm)),
         "edges": [e.tolist() for e in ref.edges],
         "share": [s.round(6).tolist() for s in ref.share], "weight": ref.weight.tolist(),
     }))  # fmt: skip

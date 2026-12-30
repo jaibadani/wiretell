@@ -74,7 +74,7 @@
     },
     {
       "id": 3,
-      "title": "Drift from the training data",
+      "title": "Signs of drift: confidence falls or shift rises",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -100,7 +100,16 @@
             "uid": "prometheus"
           },
           "expr": "wiretell_drift_score",
-          "legendFormat": "drift"
+          "legendFormat": "shift"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "wiretell_recent_confidence",
+          "legendFormat": "average confidence"
         }
       ]
     },

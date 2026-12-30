@@ -71,7 +71,32 @@ def audit(results: Path, out: Path) -> None:
     save(fig, out, "leakage-audit")
 
 
-CHARTS = {"audit.json": audit}
+def drift(results: Path, out: Path) -> None:
+    data = json.loads((results / "drift.json").read_text())
+    policies = {p["name"]: p for p in data["policies"]}
+    fig, ax = plt.subplots(figsize=(8, 3.9))
+    shown = [
+        ("Every 4 weeks", "Retrained every 4 weeks", BLUE),
+        ("When the model is less sure", "Retrained when less sure", AQUA),
+        ("Never", "Never retrained", ORANGE),
+    ]
+    for name, label, color in shown:
+        p = policies[name]
+        ax.plot(data["weeks"], p["f1"], color=color, lw=2, label=label)
+        at = [data["weeks"].index(w) for w in p["promoted"]]
+        ax.plot([data["weeks"][i] for i in at], [p["f1"][i] for i in at], "o", color=color, ms=7,
+                mec="white", mew=1.5)  # fmt: skip
+    ax.set_xlabel("Week of 2022 (dots show retraining)")
+    ax.set_ylabel("Macro F1")
+    ax.set_ylim(0.6, 1)
+    ax.grid(axis="y")
+    ax.tick_params(length=0)
+    ax.set_title("A model that is never retrained goes stale")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncols=3)
+    save(fig, out, "drift")
+
+
+CHARTS = {"audit.json": audit, "drift.json": drift}
 
 
 def draw(results: Path, out: Path) -> None:

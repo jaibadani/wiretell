@@ -31,11 +31,12 @@ export default function Page() {
   const full = models.filter((m) => m.labels === 1).sort((a, b) => b.test - a.test);
   const few = models.filter((m) => m.labels === 0.01);
   const policy = (name: string) => drift.policies.find((p) => p.name === name)!;
-  const [never, detected, monthly, weekly] = [
+  const [never, shifted, unsure, spaced, monthly] = [
     policy("Never"),
-    policy("When drift is detected"),
+    policy("When the traffic shifts"),
+    policy("When the model is less sure"),
+    policy("As many as the confidence alarm, evenly spaced"),
     policy("Every 4 weeks"),
-    policy("Every week"),
   ];
   const unseen = attacks.filter((a) => a.test === "unseen family");
   const seen = (family: string) =>
@@ -163,24 +164,31 @@ export default function Page() {
       </section>
 
       <section>
-        <h2>Models go stale, and drift shows it without labels</h2>
+        <h2>Models go stale, and the model itself is the better alarm</h2>
         <p>
           This replays the year week by week. A model that is never retrained averages{" "}
-          {mean(never.f1).toFixed(3)}. Retraining when the traffic itself has shifted averages{" "}
-          {mean(detected.f1).toFixed(3)} with {detected.asked.length} weeks of labels, against{" "}
-          {mean(monthly.f1).toFixed(3)} for every four weeks ({monthly.asked.length}) and{" "}
-          {mean(weekly.f1).toFixed(3)} for every week ({weekly.asked.length}).
+          {mean(never.f1).toFixed(2)}. Retraining every four weeks keeps it at{" "}
+          {mean(monthly.f1).toFixed(2)}, but somebody has to label {monthly.asked.length} weeks of
+          traffic.
+        </p>
+        <p>
+          Two alarms try to save that work, using no labels until they go off. Watching the traffic
+          for a shift barely helps ({mean(shifted.f1).toFixed(2)} with {shifted.asked.length}{" "}
+          weeks labelled), because it goes off long after the score has dropped. Watching how sure
+          the model is reaches {mean(unsure.f1).toFixed(3)} with {unsure.asked.length} weeks. Evenly
+          spaced retraining gets {mean(spaced.f1).toFixed(3)} from the same number, so the alarm&apos;s
+          advantage is small.
         </p>
         <LineChart
           x={drift.weeks}
           xLabel="Week of 2022"
-          range={[0.5, 1]}
+          range={[0.6, 1]}
           markNote="Dots show retraining"
-          series={[never, detected, monthly, weekly].map((p, i) => ({
-            name: p.name === "Never" ? "Never retrained" : p.name,
+          series={[never, shifted, unsure, monthly].map((p, i) => ({
+            name: p === never ? "Never retrained" : p.name,
             color: COLORS[i]!,
             values: p.f1,
-            marks: p === weekly ? undefined : p.promoted,
+            marks: p.promoted,
           }))}
         />
       </section>

@@ -55,7 +55,9 @@ PACKETS = Histogram(
     "wiretell_packets_needed", "Packets before answering", buckets=[3, 5, 10, 20, 30]
 )
 DRIFT = Gauge("wiretell_drift_score", "Shift of live traffic from the training data")
-DRIFT.set(float("nan"))  # until enough flows have been seen
+DOUBT = Gauge("wiretell_recent_confidence", "Mean confidence of the latest connections")
+for gauge in (DRIFT, DOUBT):
+    gauge.set(float("nan"))  # until enough flows have been seen
 
 
 class Decision(BaseModel):
@@ -83,6 +85,12 @@ class Drift:
     def __init__(self, path: Path):
         self.recent: deque[Decision] = deque(maxlen=WINDOW)
         self.reference = json.loads(path.read_text()) if path.exists() else None
+
+    def confidence(self) -> float | None:
+        """A falling value was the better alarm of the two in docs/06-drift.md."""
+        if len(self.recent) < WINDOW // 4:
+            return None
+        return sum(d.confidence for d in self.recent) / len(self.recent)
 
     def score(self) -> float | None:
         if self.reference is None or len(self.recent) < WINDOW // 4:
@@ -158,6 +166,8 @@ async def ingest(request: Request, db: Database) -> dict[str, int]:
             stored, rows = stored + len(rows), []
             if (score := state.drift.score()) is not None:
                 DRIFT.set(score)
+            if (sure := state.drift.confidence()) is not None:
+                DOUBT.set(sure)
 
     def take(line: bytes) -> None:
         try:
@@ -226,6 +236,8 @@ async def health(request: Request, db: Database, minutes: Minutes = 60) -> dict:
         "unknown": unknown if count else None,
         "drift": drift.score(),
         "drift_limit": drift.reference and drift.reference["limit"],
+        "recent_confidence": drift.confidence(),
+        "confidence_limit": drift.reference and drift.reference["confidence_limit"],
     }
 
 
