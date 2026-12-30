@@ -7,6 +7,8 @@ One trained model runs in three places: **inside the Linux kernel** (eBPF), in a
 your browser** (WebAssembly). On 108,000 recorded connections the kernel, the server and Python gave
 exactly the same answers.
 
+**Try it: [wiretell.vercel.app](https://wiretell.vercel.app)**
+
 ![The demo naming connections](docs/img/demo.gif)
 
 ## Results
