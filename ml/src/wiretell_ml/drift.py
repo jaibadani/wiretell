@@ -2,6 +2,9 @@
 
 Labels cost money, so a policy is judged on two things: how well it scores and how many weeks it
 asked people to label. Every week is scored before any policy may learn from it.
+
+Two alarms need no labels. The first compares the traffic itself with the training weeks. The second
+watches how sure the model is on average, which should fall when it meets traffic it cannot place.
 """
 
 from __future__ import annotations
@@ -30,17 +33,22 @@ FRESH = 5.0  # weight of the newest labelled week
 class Policy:
     name: str
     every: int | None = None  # retrain on a schedule
-    limit: float | None = None  # retrain when the drift score passes this
+    drift_limit: float | None = None  # retrain when the traffic has shifted more than this
+    sure_limit: float | None = None  # retrain when the model is less sure than this
     labelled: list[int] = field(default_factory=lambda: list(START))
     asked: list[int] = field(default_factory=list)
     promoted: list[int] = field(default_factory=list)
     f1: list[float] = field(default_factory=list)
     drift: list[float] = field(default_factory=list)
+    sure: list[float] = field(default_factory=list)
 
-    def wants(self, week: int, drift: float) -> bool:
+    def wants(self, week: int) -> bool:
+        """Decide from this week's traffic, without its labels."""
         if self.every:
             return (week - REPLAY.start + 1) % self.every == 0
-        return self.limit is not None and drift > self.limit
+        if self.drift_limit is not None:
+            return self.drift[-1] > self.drift_limit
+        return self.sure_limit is not None and self.sure[-1] < self.sure_limit
 
 
 class Replay:
@@ -63,26 +71,31 @@ class Replay:
         model = fit_lgbm(x, y, 60, np.concatenate(w), learning_rate=0.2, **STABLE)
         return model, Reference.of(x, model)
 
-    def limit(self) -> float:
-        """Largest drift score to expect from ordinary week-to-week variation.
+    def limits(self) -> tuple[float, float]:
+        """The most drift and the least confidence to expect from ordinary weekly variation.
 
-        Taken from the training weeks alone: each is compared with the others.
+        Taken from the training weeks alone: each is judged by a model trained on the others.
         """
-        model, _ = self.first
-        scores = []
+        drift, sure = [], []
         for week in START:
-            rest = np.concatenate([self.x[w] for w in START if w != week])
-            scores.append(Reference.of(rest, model).score(self.x[week]))
-        return float(np.mean(scores) + 3 * np.std(scores))
+            model, ref = self.train([w for w in START if w != week], {})
+            drift.append(ref.score(self.x[week]))
+            sure.append(float(model.predict(self.x[week]).max(1).mean()))
+        return (
+            float(np.mean(drift) + 3 * np.std(drift)),
+            float(np.mean(sure) - 3 * np.std(sure)),
+        )
 
     def run(self, p: Policy) -> Policy:
         model, ref = self.first
         rng = np.random.default_rng(0)
         for week in REPLAY:
             f, x = self.weeks[week], self.x[week]
-            p.f1.append(macro_f1(f.label, model.predict(x).argmax(1), K))
+            chance = model.predict(x)
+            p.f1.append(macro_f1(f.label, chance.argmax(1), K))
             p.drift.append(ref.score(x))
-            if not p.wants(week, p.drift[-1]):
+            p.sure.append(float(chance.max(1).mean()))
+            if not p.wants(week):
                 continue
             p.asked.append(week)
             p.labelled.append(week)
@@ -101,23 +114,26 @@ class Replay:
 
 def run(out: Path) -> None:
     r = Replay()
-    limit = r.limit()
-    print(f"drift limit {limit:.4f}", flush=True)
-    drift = r.run(Policy("When drift is detected", limit=limit))
-    n = max(1, len(drift.asked))
+    drift_limit, sure_limit = r.limits()
+    print(f"limits: drift {drift_limit:.4f}, confidence {sure_limit:.4f}", flush=True)
+    traffic = r.run(Policy("When the traffic shifts", drift_limit=drift_limit))
+    doubt = r.run(Policy("When the model is less sure", sure_limit=sure_limit))
+    spread = max(1, len(REPLAY) // max(1, len(doubt.asked)))
     policies = [
         r.run(Policy("Never")),
-        drift,
-        r.run(Policy("Same number, evenly spaced", every=max(1, len(REPLAY) // n))),
+        traffic,
+        doubt,
+        r.run(Policy("As many as the confidence alarm, evenly spaced", every=spread)),
         r.run(Policy("Every 4 weeks", every=4)),
         r.run(Policy("Every week", every=1)),
     ]
     model, ref = r.first
     last = ref.shift(r.x[REPLAY[-1]])
     result = {
-        "weeks": list(REPLAY), "limit": limit, "labels_per_week": PER_APP * K,
+        "weeks": list(REPLAY), "drift_limit": drift_limit, "sure_limit": sure_limit,
+        "labels_per_week": PER_APP * K,
         "policies": [
-            {"name": p.name, "f1": p.f1, "drift": p.drift, "asked": p.asked,
+            {"name": p.name, "f1": p.f1, "drift": p.drift, "sure": p.sure, "asked": p.asked,
              "promoted": p.promoted}
             for p in policies
         ],
