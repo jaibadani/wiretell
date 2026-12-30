@@ -8,10 +8,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import lightgbm as lgb
 import numpy as np
 from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import roc_auc_score
 
+from . import keep
 from .apps import KNOWN, UNKNOWN
 from .audit import FAR_WEEKS, GAP_WEEKS, TEST_WEEKS, TRAIN_WEEKS, K, fit_lgbm
 from .data import Flows, load
@@ -124,8 +126,12 @@ def run(results: Path, models: Path) -> None:
     out: dict = {}
 
     x, y = with_prefixes(train)
-    teacher = fit_lgbm(x, y, 200)
-    teacher.save_model(RUNS / "teacher.txt")
+    keep.restore()
+    if (RUNS / "teacher.txt").exists():  # delete it to train again
+        teacher = lgb.Booster(model_file=str(RUNS / "teacher.txt"))
+    else:
+        teacher = fit_lgbm(x, y, 200)
+        keep.store("teacher.txt", teacher.save_model)
     soft = teacher.predict(x)
     pv, pt, po = (teacher.predict(f.x()) for f in (val, test, odd))
     t = best_temperature(pv, val.label)
@@ -148,7 +154,9 @@ def run(results: Path, models: Path) -> None:
         tried.append((f1, trees, leaves, s))
         print(f"student {trees} trees, {leaves} leaves: validation {f1:.3f}", flush=True)
     out["students"] = [{"trees": a, "leaves": b, "validation": f} for f, a, b, _ in tried]
-    d = Decider(max(tried, key=lambda v: v[0])[3])
+    best = max(tried, key=lambda v: v[0])
+    out["chosen_student"] = {"trees": best[1], "leaves": best[2]}
+    d = Decider(best[3])
 
     # How sure must the model be before it answers early? Sweep, then take the fastest setting
     # that loses at most half a point against waiting for all the packets.
