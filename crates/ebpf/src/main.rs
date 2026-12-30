@@ -225,7 +225,8 @@ fn decide() -> Option<bool> {
     slot.decided = 1;
     slot.class = v.class;
     slot.confidence = v.confidence;
-    slot.known = (v.confidence as u32 >= settings.known && v.class as u32 + 1 != settings.other) as u8;
+    slot.known =
+        (v.confidence as u32 >= settings.known && v.class as u32 + 1 != settings.other) as u8;
     if let Some(mut e) = EVENTS.reserve::<Event>(0) {
         let out = e.as_mut_ptr();
         // SAFETY: `out` is a reserved, correctly sized record, and every field is written.

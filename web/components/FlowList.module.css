@@ -5,6 +5,13 @@
   display: grid;
   gap: 6px;
 }
+.columns {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 14rem;
+  gap: 1.25rem;
+  padding: 0 1rem 0.5rem 1.1rem;
+  color: var(--soft);
+}
 .item {
   background: var(--sheet);
 }
@@ -43,6 +50,9 @@
   cursor: pointer;
 }
 @media (max-width: 860px) {
+  .columns {
+    display: none;
+  }
   .row {
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem 1rem;

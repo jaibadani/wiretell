@@ -119,7 +119,7 @@ pub fn features(s: &FlowState, prefix: usize, out: &mut [i32; N_FEATURES]) {
         if i > 0 && up != ((s.up >> (i - 1)) & 1 == 1) {
             out[CHANGES] += 1;
         }
-        let turn = out[CHANGES] as usize;
+        let turn = small(out[CHANGES]);
         if turn < N_TURNS {
             out[TURNS + turn] += if up { size } else { -size };
         }
@@ -132,7 +132,7 @@ pub fn features(s: &FlowState, prefix: usize, out: &mut [i32; N_FEATURES]) {
                 out[HELLO] += 1;
                 out[HELLO + 1] += size;
             } else {
-                let nth = (out[PACKETS_UP] - out[HELLO]) as usize;
+                let nth = small(out[PACKETS_UP] - out[HELLO]);
                 if nth < N_UP {
                     out[UP + nth] = size;
                 }
@@ -147,7 +147,7 @@ pub fn features(s: &FlowState, prefix: usize, out: &mut [i32; N_FEATURES]) {
             if answers == 0 {
                 out[HELLO + 2] = gap;
             }
-            let nth = answers as usize;
+            let nth = small(answers);
             if nth < N_DOWN {
                 out[nth] = size;
             }
@@ -159,6 +159,16 @@ pub fn features(s: &FlowState, prefix: usize, out: &mut [i32; N_FEATURES]) {
         }
         i += 1;
     }
+}
+
+/// Turn a counter, which never passes 30, into an index the eBPF verifier can follow.
+///
+/// The read is volatile because the compiler would otherwise see that the mask changes nothing and
+/// drop it, and the verifier would no longer know that the index is small.
+#[inline(always)]
+fn small(counter: i32) -> usize {
+    // SAFETY: the pointer comes from a live local variable.
+    unsafe { core::ptr::read_volatile(&counter) as usize & 31 }
 }
 
 /// Count a packet in one of five size bins. Packets of 1200 bytes and more are left out.

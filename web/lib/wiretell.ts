@@ -13,6 +13,11 @@ export type Flow = {
   gap_ms: number[];
   class: number;
   known: boolean;
+  /** False when the connection was already open when the capture began. */
+  opening_seen: boolean;
+  /** Site name the browser sent in the clear, and the app it belongs to. The model sees neither. */
+  site: string | null;
+  truth: string | null;
   /** Thousandths. */
   confidence: number;
   packets: number;
@@ -23,6 +28,8 @@ export type Flow = {
 export type Report = {
   apps: string[];
   total: number;
+  /** Connections left out because they are not encrypted web traffic. */
+  other_ports: number;
   packets: number;
   skipped: number;
   truncated: boolean;
@@ -85,6 +92,24 @@ export async function classify(capture: Uint8Array): Promise<Report> {
 }
 
 const NAMES: Record<string, string> = {
+  other: "Another app",
+  "amazon-prime": "Prime Video",
+  "apple-icloud": "iCloud",
+  "booking-com": "Booking.com",
+  chatgpt: "ChatGPT",
+  doh: "Private DNS",
+  duckduckgo: "DuckDuckGo",
+  "ea-games": "EA Games",
+  "facebook-graph": "Facebook background service",
+  "google-ads": "Google ads and analytics",
+  "google-authentication": "Google sign-in",
+  "google-fonts": "Google Fonts",
+  "google-hangouts": "Google Meet and Chat",
+  "google-maps": "Google Maps",
+  "google-services": "Google background service",
+  "google-translate": "Google Translate",
+  linkedin: "LinkedIn",
+  twitter: "X (Twitter)",
   "apple-itunes": "Apple iTunes",
   "facebook-media": "Facebook media",
   "facebook-messenger": "Messenger",
@@ -103,13 +128,54 @@ const NAMES: Record<string, string> = {
   "xbox-live": "Xbox Live",
   youtube: "YouTube",
   // Apps the model was never taught, present in the sample to test that it says so.
-  "apple-icloud": "iCloud",
-  "ea-games": "EA Games",
+  accuweather: "AccuWeather",
+  "adobe-cloud": "Adobe Cloud",
+  "apple-weather": "Apple Weather",
+  "king-games": "King Games",
+  owncloud: "ownCloud",
   "seznam-email": "Seznam Email",
   "unity-games": "Unity Games",
 };
 
 export const appName = (id: string) => NAMES[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
+
+const COMPANIES: [string, RegExp][] = [
+  ["Google", /^(google-|youtube$|gmail$|doh$)/],
+  ["Meta", /^(facebook-|instagram$|whatsapp$)/],
+  ["Microsoft", /^(microsoft-|bing$|office365$|outlook$|skype$|teams$|xbox-live$|linkedin$|github$)/],
+  ["Apple", /^apple-/],
+];
+
+export const companyOf = (app: string) => COMPANIES.find(([, apps]) => apps.test(app))?.[0];
+
+/** Votes a company needs before it is worth naming, in thousandths. */
+const COMPANY_SHARE = 600;
+
+/**
+ * Apps of one company share servers and look alike. When no single app is likely enough, their
+ * votes together can still point to the company.
+ */
+export function companyGuess(f: Flow, apps: string[]) {
+  if (f.known || !f.opening_seen) return;
+  const votes = f.votes[f.packets - 1] ?? [];
+  const sum = new Map<string, number>();
+  votes.forEach((v, i) => {
+    const company = companyOf(apps[i]!);
+    if (company) sum.set(company, (sum.get(company) ?? 0) + v);
+  });
+  const [best] = [...sum].sort((a, b) => b[1] - a[1]);
+  return best && best[1] >= COMPANY_SHARE ? best[0] : undefined;
+}
+
+/** How a guess compares with the app it really was. */
+export function judge(f: Flow, apps: string[], real: string): "right" | "company" | "wrong" | "unsure" {
+  const guess = apps[f.class]!;
+  if (f.known && guess === real) return "right";
+  if (!apps.includes(real)) return f.known ? "wrong" : "right";
+  const company = f.known ? companyOf(guess) : companyGuess(f, apps);
+  if (company && company === companyOf(real)) return "company";
+  return f.known || company ? "wrong" : "unsure";
+}
 
 export const bytes = (n: number) =>
   n < 1000 ? `${n} B` : n < 1e6 ? `${(n / 1e3).toFixed(1)} kB` : `${(n / 1e6).toFixed(1)} MB`;
