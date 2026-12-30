@@ -45,7 +45,11 @@ impl Kernel {
         }
         let bytes = std::fs::read(object)
             .with_context(|| format!("reading {}. Build it with `make ebpf`", object.display()))?;
-        let mut bpf = EbpfLoader::new().load(&bytes).context("loading the kernel program")?;
+        let mut bpf = EbpfLoader::new()
+            .map_max_entries("NODES", model.nodes.len() as u32)
+            .map_max_entries("VOTES", model.votes.len() as u32)
+            .load(&bytes)
+            .context("loading the kernel program")?;
 
         let mut nodes: Array<_, Raw<Node>> = map(&mut bpf, "NODES")?.try_into()?;
         for (i, n) in model.nodes.iter().enumerate() {

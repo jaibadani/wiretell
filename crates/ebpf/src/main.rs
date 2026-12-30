@@ -24,10 +24,11 @@ const IP: usize = 128;
 /// The fixed part of a TCP header. UDP needs less.
 const PORTS: usize = 20;
 
+// The agent resizes these two to fit the model it loads.
 #[map]
-static NODES: Array<Node> = Array::with_max_entries(65_535, 0);
+static NODES: Array<Node> = Array::with_max_entries(1, 0);
 #[map]
-static VOTES: Array<Votes> = Array::with_max_entries(65_535, 0);
+static VOTES: Array<Votes> = Array::with_max_entries(1, 0);
 #[map]
 static SETTINGS: Array<Settings> = Array::with_max_entries(1, 0);
 #[map]

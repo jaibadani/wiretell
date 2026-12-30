@@ -7,21 +7,23 @@ use crate::flow::N_FEATURES;
 
 /// Largest number of apps a model can hold. Sized for the kernel's 512-byte stack.
 pub const MAX_CLASSES: usize = 32;
-pub const MAX_TREES: usize = 24;
+pub const MAX_TREES: usize = 48;
 /// No tree is deeper than this, which gives the eBPF verifier a fixed bound.
-pub const MAX_DEPTH: usize = 12;
+pub const MAX_DEPTH: usize = 16;
+
+/// Keeps a damaged model file from asking for gigabytes.
+pub const MAX_NODES: u32 = 1 << 20;
 
 const LEAF: u16 = u16::MAX;
 
-/// A split goes left when `x[feature] <= threshold`. A leaf has `feature == u16::MAX` and keeps
-/// the index of its votes in `left`.
+/// A split goes to node `next` when `x[feature] <= threshold`, otherwise to `next + 1`. A leaf has
+/// `feature == u16::MAX` and keeps the index of its votes in `next`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Node {
     pub threshold: i32,
+    pub next: u32,
     pub feature: u16,
-    pub left: u16,
-    pub right: u16,
     pub pad: u16,
 }
 
@@ -99,14 +101,14 @@ pub fn predict<S: Nodes>(
         while depth <= MAX_DEPTH {
             let node = store.node(at)?;
             if node.feature == LEAF {
-                store.add_votes(node.left as u32, &mut tally.votes)?;
+                store.add_votes(node.next, &mut tally.votes)?;
                 break;
             }
             let f = node.feature as usize;
             if f >= N_FEATURES {
                 return None;
             }
-            at = if x[f] <= node.threshold { node.left } else { node.right } as u32;
+            at = node.next.wrapping_add((x[f] > node.threshold) as u32);
             depth += 1;
         }
         t += 1;
@@ -124,9 +126,10 @@ mod owned {
 
     /// A model loaded from the `.wtm` file written by the Python exporter.
     ///
-    /// Layout, little endian: magic `WTM1`, then `u32` tree, node, leaf, class and exit counts,
+    /// Layout, little endian: magic `WTM2`, then `u32` tree, node, leaf, class and exit counts,
     /// the threshold for calling a flow known (`u32`, thousandths), exits as `(u32 packets, u32
-    /// confidence)`, nodes, leaf votes, and class names each ending in a newline.
+    /// confidence)`, 101 `u32` calibration values, nodes, leaf votes, and class names each ending
+    /// in a newline.
     #[derive(Clone, Debug)]
     pub struct Forest {
         pub trees: usize,
@@ -137,6 +140,8 @@ mod owned {
         pub exits: Vec<(u32, u16)>,
         /// Below this confidence the final answer is "unknown".
         pub known: u16,
+        /// Entry `i` is the measured chance, in thousandths, that a vote share of `i`% is right.
+        pub calibration: Vec<u16>,
     }
 
     impl Nodes for Forest {
@@ -166,15 +171,15 @@ mod owned {
                 at += 4;
                 Ok(u32::from_le_bytes(v.try_into().expect("four bytes")))
             };
-            if b.get(..4) != Some(b"WTM1") {
+            if b.get(..4) != Some(b"WTM2") {
                 return Err("not a Wiretell model");
             }
             let [trees, n_nodes, n_votes, n_classes, n_exits, known] =
                 [word()?, word()?, word()?, word()?, word()?, word()?];
             if trees as usize > MAX_TREES
                 || n_classes as usize > MAX_CLASSES
-                || n_nodes > 65_535
-                || n_votes > 65_535
+                || n_nodes > MAX_NODES
+                || n_votes > MAX_NODES
                 || n_exits > 30
                 || trees > n_nodes
             {
@@ -184,16 +189,12 @@ mod owned {
             for _ in 0..n_exits {
                 exits.push((word()?, word()? as u16));
             }
+            let calibration =
+                (0..=100).map(|_| Ok(word()? as u16)).collect::<Result<Vec<_>, &str>>()?;
             let mut nodes = Vec::with_capacity(n_nodes as usize);
             for _ in 0..n_nodes {
-                let (threshold, a, c) = (word()? as i32, word()?, word()?);
-                nodes.push(Node {
-                    threshold,
-                    feature: a as u16,
-                    left: (a >> 16) as u16,
-                    right: c as u16,
-                    pad: 0,
-                });
+                let (threshold, next, feature) = (word()? as i32, word()?, word()? as u16);
+                nodes.push(Node { threshold, next, feature, pad: 0 });
             }
             let raw = b.get(at..).ok_or("model file is cut short")?;
             let size = n_votes as usize * MAX_CLASSES;
@@ -208,9 +209,30 @@ mod owned {
             if classes.len() != n_classes as usize {
                 return Err("wrong number of app names");
             }
-            Ok(Self { trees: trees as usize, nodes, votes, classes, exits, known: known as u16 })
+            Ok(Self {
+                trees: trees as usize,
+                nodes,
+                votes,
+                classes,
+                exits,
+                known: known as u16,
+                calibration,
+            })
         }
 
+        /// Chance that an answer with this vote share is right, both in thousandths.
+        pub fn chance(&self, share: u16) -> u16 {
+            let share = u32::from(share.min(1000));
+            let (at, part) = ((share / 10) as usize, share % 10);
+            let low = u32::from(self.calibration[at]);
+            let high = u32::from(self.calibration[(at + 1).min(100)]);
+            ((low * (10 - part) + high * part) / 10) as u16
+        }
+
+        /// Smallest vote share whose answers are right with at least this chance.
+        pub fn share_for(&self, chance: u16) -> Option<u16> {
+            (0..=1000).find(|&s| self.chance(s) >= chance)
+        }
         pub fn predict(&self, x: &[i32; N_FEATURES]) -> Option<Verdict> {
             predict(self, self.trees, x, &mut Tally::default())
         }

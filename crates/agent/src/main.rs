@@ -159,15 +159,26 @@ struct Answer<'a> {
     app: Option<&'a str>,
     /// Closest known app, even when it was not close enough.
     nearest: &'a str,
+    /// Measured chance that an answer like this one is right.
     confidence: f32,
     /// Packets seen before answering.
     packets: u32,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     blocked: bool,
+    /// Payload sizes, positive from client to server.
+    size: Vec<i32>,
+    gap_ms: &'a [u16],
 }
 
 impl<'a> Answer<'a> {
-    fn new(m: &'a Forest, client: &Endpoint, server: &Endpoint, proto: u8, d: Decision) -> Self {
+    fn new(
+        m: &'a Forest,
+        (client, server): (&Endpoint, &Endpoint),
+        proto: u8,
+        state: &'a FlowState,
+        d: Decision,
+    ) -> Self {
+        let n = state.len as usize;
         let nearest = m.classes.get(usize::from(d.verdict.class)).map_or("?", String::as_str);
         Self {
             client: show(client),
@@ -175,9 +186,13 @@ impl<'a> Answer<'a> {
             proto,
             app: d.known.then_some(nearest),
             nearest,
-            confidence: f32::from(d.verdict.confidence) / 1000.0,
+            confidence: f32::from(m.chance(d.verdict.confidence)) / 1000.0,
             packets: d.packets,
             blocked: false,
+            size: (0..n)
+                .map(|i| i32::from(state.size[i]) * if state.up >> i & 1 == 1 { 1 } else { -1 })
+                .collect(),
+            gap_ms: &state.gap_ms[..n],
         }
     }
 }
@@ -191,7 +206,7 @@ fn classify(file: &Path, model: &Path) -> Result<()> {
         if let Some(d) = model.decide(&f.state, true) {
             serde_json::to_writer(
                 &mut out,
-                &Answer::new(&model, &f.client, &f.server, f.proto, d),
+                &Answer::new(&model, (&f.client, &f.server), f.proto, &f.state, d),
             )?;
             out.write_all(b"\n")?;
         }
@@ -290,13 +305,13 @@ impl Watch {
                         bail!("the kernel said {d:?}, this program says {ours:?}");
                     }
                 }
-                self.print(&mut out, &e.key, e.client_is_a == 1, d, e.blocked == 1)?;
+                self.print(&mut out, &e.key, e.client_is_a == 1, &e.state, d, e.blocked == 1)?;
             }
             if swept.elapsed() > QUIET / 5 {
                 swept = Instant::now();
                 for (key, slot) in flows.take_quiet(QUIET) {
                     if let Some(d) = self.model.decide(&slot.state, true) {
-                        self.print(&mut out, &key, slot.client_is_a == 1, d, false)?;
+                        self.print(&mut out, &key, slot.client_is_a == 1, &slot.state, d, false)?;
                     }
                 }
             }
@@ -311,11 +326,12 @@ impl Watch {
         out: &mut impl Write,
         key: &Key,
         client_is_a: bool,
+        state: &FlowState,
         d: Decision,
         blocked: bool,
     ) -> Result<()> {
-        let (client, server) = if client_is_a { (&key.a, &key.b) } else { (&key.b, &key.a) };
-        let mut answer = Answer::new(&self.model, client, server, key.proto as u8, d);
+        let ends = if client_is_a { (&key.a, &key.b) } else { (&key.b, &key.a) };
+        let mut answer = Answer::new(&self.model, ends, key.proto as u8, state, d);
         answer.blocked = blocked;
         serde_json::to_writer(&mut *out, &answer)?;
         Ok(out.write_all(b"\n")?)
@@ -371,7 +387,9 @@ fn main() -> Result<()> {
                 .map(|app| {
                     let class = model.classes.iter().position(|c| *c == app);
                     let class = class.with_context(|| format!("the model does not know {app}"))?;
-                    let confidence = block_confidence.min(100) * 10;
+                    let confidence = model
+                        .share_for(block_confidence.min(100) * 10)
+                        .context("the model is never that sure, so nothing would be blocked")?;
                     Ok::<_, anyhow::Error>(kernel::Block { class, confidence })
                 })
                 .transpose()?;
