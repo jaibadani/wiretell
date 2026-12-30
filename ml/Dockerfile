@@ -1,7 +1,6 @@
-FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+FROM python:3.13-slim
+RUN pip install --no-cache-dir uv
 WORKDIR /app/ml
-# LightGBM needs OpenMP.
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY ml/pyproject.toml ml/uv.lock ./
 RUN uv sync --locked --no-dev --extra api --no-install-project
 COPY ml/src src

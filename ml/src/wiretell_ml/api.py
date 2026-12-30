@@ -1,6 +1,6 @@
 """Collects decisions from agents, stores them in ClickHouse and streams them to the dashboard.
 
-Feed it with ``wiretell live eth0 | curl -T - http://localhost:8000/ingest``. It has no login, so
+Feed it with ``wiretell live eth0 | curl -sNT - http://localhost:8000/ingest``. It has no login, so
 keep it on a private network.
 """
 
@@ -24,6 +24,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, ge
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from .features import MAX_PACKETS, features
+from .shift import Reference
 
 BATCH = 500
 WINDOW = 1_000  # flows the live drift score looks back on
@@ -54,6 +55,7 @@ PACKETS = Histogram(
     "wiretell_packets_needed", "Packets before answering", buckets=[3, 5, 10, 20, 30]
 )
 DRIFT = Gauge("wiretell_drift_score", "Shift of live traffic from the training data")
+DRIFT.set(float("nan"))  # until enough flows have been seen
 
 
 class Decision(BaseModel):
@@ -90,8 +92,6 @@ class Drift:
         length = np.array([len(d.size) for d in self.recent])
         for i, d in enumerate(self.recent):
             signed[i, : length[i]], gap[i, : length[i]] = d.size, d.gap_ms
-        from .drift import Reference
-
         r = self.reference
         return Reference(
             [np.array(e) for e in r["edges"]], [np.array(s) for s in r["share"]],
@@ -143,6 +143,7 @@ Database = Annotated[object, Depends(database)]
 Minutes = Annotated[int, Query(ge=1, le=7 * 24 * 60)]
 
 
+@app.put("/ingest")  # what `curl -T` sends
 @app.post("/ingest")
 async def ingest(request: Request, db: Database) -> dict[str, int]:
     """Accept JSON lines for as long as the agent keeps sending them."""

@@ -16,10 +16,10 @@ from .apps import KNOWN, UNKNOWN
 from .audit import FAR_WEEKS, GAP_WEEKS, TEST_WEEKS, TRAIN_WEEKS, K, fit_lgbm
 from .data import Flows, load
 from .distil import Student
-from .drift import Reference
 from .features import MAX_PACKETS, NAMES
 from .keep import RUNS
 from .metrics import clustered_interval, confusion, f1_per_class, macro_f1
+from .shift import Reference
 from .synth import SynthFlow, render, write_pcap
 from .train import softmax
 

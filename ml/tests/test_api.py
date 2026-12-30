@@ -44,7 +44,7 @@ def test_flows_are_stored_and_summed(client):
 def test_lines_may_be_split_across_chunks(client):
     body = line() + line()
     chunks = (body[i : i + 7] for i in range(0, len(body), 7))
-    assert client.post("/ingest", content=chunks).json() == {"stored": 2}
+    assert client.put("/ingest", content=chunks).json() == {"stored": 2}
 
 
 def test_a_bad_line_is_refused_but_earlier_ones_are_kept(client):

@@ -17,45 +17,13 @@ from .audit import K, fit_lgbm
 from .data import Flows, load
 from .features import NAMES
 from .metrics import macro_f1
+from .shift import Reference
 
 START = range(0, 12)
 REPLAY = range(12, 53)
 PER_APP = 250  # flows per app and week
 KEEP = 12  # labelled weeks a model learns from
 FRESH = 5.0  # weight of the newest labelled week
-BINS = 10
-
-
-@dataclass
-class Reference:
-    """What the features looked like in the data a model was trained on."""
-
-    edges: list[np.ndarray]
-    share: list[np.ndarray]
-    weight: np.ndarray  # how much the model relies on each feature
-
-    @classmethod
-    def of(cls, x: np.ndarray, booster) -> Reference:
-        edges = [np.unique(np.quantile(c, np.linspace(0, 1, BINS + 1)[1:-1])) for c in x.T]
-        gain = booster.feature_importance("gain")
-        return cls(edges, [_share(c, e) for c, e in zip(x.T, edges, strict=True)],
-                   gain / gain.sum())  # fmt: skip
-
-    def shift(self, x: np.ndarray) -> np.ndarray:
-        """Population stability index of every feature: 0 means nothing moved."""
-        now = [_share(c, e) for c, e in zip(x.T, self.edges, strict=True)]
-        return np.array(
-            [((a - b) * np.log(a / b)).sum() for a, b in zip(now, self.share, strict=True)]
-        )
-
-    def score(self, x: np.ndarray) -> float:
-        """Shift of the features the model relies on. Needs no labels."""
-        return float(self.shift(x) @ self.weight)
-
-
-def _share(column: np.ndarray, edges: np.ndarray) -> np.ndarray:
-    count = np.bincount(np.searchsorted(edges, column, side="right"), minlength=len(edges) + 1)
-    return (count + 0.5) / (len(column) + 0.5 * len(count))
 
 
 @dataclass
